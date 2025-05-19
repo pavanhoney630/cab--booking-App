@@ -1,34 +1,28 @@
 const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
-const connectDB = require("./config/db")
+const connectDB = require("./config/db");
 
-//✅ dotenv config
+// ✅ dotenv config
 dotenv.config();
 
-
-//✅ express app
+// ✅ express app
 const app = express();
 
-//✅ middleware
+// ✅ middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-//✅ cors
 app.use(cors());
 
-//✅ connect to database
+// ✅ routes
+const userRoutes = require("./routes/userRoutes/user.routes");
+app.use("/api/v1/user", userRoutes);
+
+// ✅ connect to database
 connectDB();
 
-
-
-
-
-
-
-//✅ Port On which server is running
+// ✅ server listening
 const PORT = process.env.PORT || 3000;
-
 app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
 });
