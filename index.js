@@ -16,7 +16,7 @@ app.use(cors());
 
 // ✅ routes
 const userRoutes = require("./routes/userRoutes/user.routes");
-app.use("/api/v1/user", userRoutes);
+app.use("/api/users", userRoutes);
 
 // ✅ connect to database
 connectDB();

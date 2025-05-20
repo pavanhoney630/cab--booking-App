@@ -1,21 +1,32 @@
 const express = require("express");
 const {
-  registerUser,
-  loginUser,
-  sendPhoneOTP,
-  verifyPhoneOTP,
+  register,
+  login,
+  verifyOtp,
+  resendOtp,
+  getUser,
+  updateProfile,
+  logout,
 } = require("../../controllers/UserController/user.controller");
-
-
+const { userValidateToken } = require("../../middlewares/user.middleware");
+const{ upload} = require("../../config/cloudinary");
 
 const router = express.Router();
 
 
-router.route("/signup").post(registerUser);
-// router.route("/login").post(loginUser);
-
-router.post("/send-phone-otp", sendPhoneOTP);
-router.post("/verify-phone-otp", verifyPhoneOTP);
+router.post("/register", register);
+router.post("/login", login);
+router.post("/verify-otp", verifyOtp);
+router.post("/resend-otp", resendOtp);
+ 
+router.get("/getProfile", userValidateToken, getUser);
+router.put(
+    "/updateProfile",
+    userValidateToken,
+    upload.single("image"),
+    updateProfile
+);
+router.post("/logout",userValidateToken, logout);
 
 
 module.exports = router;

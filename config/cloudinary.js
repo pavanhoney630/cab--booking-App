@@ -28,7 +28,7 @@ const storage = new CloudinaryStorage({
         }
  
         return {
-            folder: "Women_Care/Delivery_Boys",
+            folder: "Cab_Booking",
             format: fileExtension,
             resource_type: resourceType,
             public_id: Date.now() + "-" + file.originalname,
