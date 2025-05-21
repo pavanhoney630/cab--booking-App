@@ -16,7 +16,23 @@ app.use(cors());
 
 // ✅ routes
 const userRoutes = require("./routes/userRoutes/user.routes");
+const getHelpRoutes = require("./routes/userRoutes/getHelp.routes");
+const nearbyLocationRoutes = require("./routes/userRoutes/nearbyLocation.routes");
+
+
+
+
+
+
+
+
+
+
+
 app.use("/api/users", userRoutes);
+app.use("/api/getHelp", getHelpRoutes);
+app.use("/api/nearbyLocation", nearbyLocationRoutes);
+
 
 // ✅ connect to database
 connectDB();

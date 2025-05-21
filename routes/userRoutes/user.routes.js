@@ -4,9 +4,10 @@ const {
   login,
   verifyOtp,
   resendOtp,
-  getUser,
+  getProfile,
   updateProfile,
   logout,
+  getAllGenders,
 } = require("../../controllers/UserController/user.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
 const{ upload} = require("../../config/cloudinary");
@@ -19,7 +20,8 @@ router.post("/login", login);
 router.post("/verify-otp", verifyOtp);
 router.post("/resend-otp", resendOtp);
  
-router.get("/getProfile", userValidateToken, getUser);
+router.get("/getProfile", userValidateToken, getProfile);
+router.get("/getAllGenders", getAllGenders);
 router.put(
     "/updateProfile",
     userValidateToken,
