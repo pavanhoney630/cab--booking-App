@@ -15,9 +15,14 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 
 // ✅ routes
+
+//Admin routes
+const adminRoutes = require("./routes/AdminRoutes/admin.routes");
+
 const userRoutes = require("./routes/userRoutes/user.routes");
-const getHelpRoutes = require("./routes/userRoutes/getHelp.routes");
-const nearbyLocationRoutes = require("./routes/userRoutes/nearbyLocation.routes");
+const driverRoutes = require("./routes/AdminRoutes/driver.routes");
+
+const referEarnRoutes = require("./routes/AdminRoutes/referEarn.routes");
 
 
 
@@ -28,11 +33,10 @@ const nearbyLocationRoutes = require("./routes/userRoutes/nearbyLocation.routes"
 
 
 
-
+app.use("/api/admin", adminRoutes)
 app.use("/api/users", userRoutes);
-app.use("/api/getHelp", getHelpRoutes);
-app.use("/api/nearbyLocation", nearbyLocationRoutes);
-
+app.use("/api/driver", driverRoutes);
+app.use("/api/referEarn", referEarnRoutes);
 
 // ✅ connect to database
 connectDB();

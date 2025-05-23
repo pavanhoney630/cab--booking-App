@@ -24,6 +24,10 @@ const userSchema = new Schema(
             type: String,
             default: "",
         },
+        address: {
+            type: String,
+            default: "",
+        },
         otp: {
             type: Number,
         },
