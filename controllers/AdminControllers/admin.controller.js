@@ -102,11 +102,13 @@ const forgetPassword = async (req, res) => {
         message: "Admin not Found",
       });
     }
-    const result = await sendPasswordResetEmail(admin.email);
+
+    const result = await sendPasswordResetEmail(admin); // <-- Pass the admin object here
+
     if (result.success) {
       return res.status(200).json({
         success: true,
-        message: res,
+        message: result.message, // You were mistakenly returning 'res' here
       });
     } else {
       return res.status(500).json({
@@ -125,7 +127,7 @@ const forgetPassword = async (req, res) => {
 const verifyOtp = async (req, res) => {
   const { email, otp } = req.body;
   try {
-    const admin = await Admin.finOne({ email });
+    const admin = await Admin.findOne({ email });
     if (!admin) {
       return res.status(400).json({
         success: false,
@@ -162,13 +164,49 @@ const verifyOtp = async (req, res) => {
   }
 };
 
-//✅resend otp
+//✅ Reset Password
+const resetPassword = async (req, res) => {
+  const { email,  newPassword, confirmPassword } = req.body;
 
+  // Validate that both fields are provided
+  if (!newPassword || !confirmPassword) {
+    return res.status(400).json({
+      message: "Both newPassword and confirmPassword are required.",
+    });
+  }
+
+  // Validate that passwords match
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({
+      message: "Passwords do not match.",
+    });
+  }
+
+  try {
+    const admin = await Admin.findOne({ email });
+    if (!admin || !admin.isVerified) {
+      return res.status(400).json({
+        message: "OTP not verified. Reset password not allowed.",
+      });
+    }
+
+    // Set new password and save
+    const hashedPassword = await Admin.hashPassword(newPassword);
+    admin.password = hashedPassword; 
+    admin.isVerified = false; 
+    await admin.save();
+
+    return res.json({ message: "Password reset successful." });
+  } catch (error) {
+    console.error("Error in resetPassword:", error);
+    return res.status(500).json({ message: "Server Error." });
+  }
+};
 
 //✅get Admin Profile
 const getProfile = async (req, res) => {
   try {
-    const admin = await Admin.findById(req.admin._id);
+    const admin = await Admin.findById(req.admin._id).select("fullName email phoneNumber profileImage password");
     if (!admin) {
       return res.status(400).json({
         success: false,
@@ -178,7 +216,11 @@ const getProfile = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Admin Profile Fetched Successfully",
-      admin,
+      fullName: admin.fullName,
+      email: admin.email,
+      phoneNumber: admin.phoneNumber,
+      profileImage: admin.profileImage,
+      profilePassword: admin.password,
     });
   } catch (error) {
     console.log(error);
@@ -202,8 +244,8 @@ const UpdateProfile = async (req, res) => {
       });
     }
 
-    if (req.files && req.files.profileImage) {
-      admin.profileImage = req.files.profileImage[0].path;
+    if (req.file) {
+      admin.profileImage = req.file?.path;
     }
     if (fullName) admin.fullName = fullName;
     if (email) admin.email = email;
@@ -226,6 +268,22 @@ const UpdateProfile = async (req, res) => {
   }
 };
 
+//Logout
+const logout = async(req, res) =>{
+  try {
+    res.clearCookie("token");
+    return res.status(200).json({
+      success: true,
+      message: "Admin Logout Successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Logout",
+    });
+  }
+} 
 
 module.exports = {
   register,
@@ -234,4 +292,6 @@ module.exports = {
   UpdateProfile,
   verifyOtp,
   forgetPassword,
+  resetPassword,
+  logout,
 };

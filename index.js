@@ -14,32 +14,37 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 
+
+// ✅ connect to database
+connectDB();
+
 // ✅ routes
 
 //Admin routes
 const adminRoutes = require("./routes/AdminRoutes/admin.routes");
-
-const userRoutes = require("./routes/userRoutes/user.routes");
+const settingsRoutes = require("./routes/AdminRoutes/settings.routes");
 const driverRoutes = require("./routes/AdminRoutes/driver.routes");
-
 const referEarnRoutes = require("./routes/AdminRoutes/referEarn.routes");
 
 
 
 
 
+//User Routes
+const userRoutes = require("./routes/userRoutes/user.routes");
 
 
 
-
-
+//Admin routes
 app.use("/api/admin", adminRoutes)
-app.use("/api/users", userRoutes);
 app.use("/api/driver", driverRoutes);
 app.use("/api/referEarn", referEarnRoutes);
+app.use("/api", settingsRoutes);
 
-// ✅ connect to database
-connectDB();
+
+
+//User Routes
+app.use("/api/user", userRoutes);
 
 // ✅ server listening
 const PORT = process.env.PORT || 3000;

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router()
-const { createReferEarn, getReferEarn, updateReferEarn,  getReferEarnById  } = require("../../controllers/AdminControllers/referEarnControler")
+const { createReferEarn, getReferEarn, updateReferEarn,  getReferEarnById  } = require("../../controllers/AdminControllers/referEarnController")
 const {upload} = require('../../config/cloudinary')
 
 router.post("/createReferEarn",upload.single("image"), createReferEarn)
