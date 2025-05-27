@@ -109,11 +109,13 @@ const forgetPassword = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: result.message, // You were mistakenly returning 'res' here
+        otp: result.otp,
       });
     } else {
       return res.status(500).json({
         success: false,
         message: result.message,
+
       });
     }
   } catch (error) {

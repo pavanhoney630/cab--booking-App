@@ -1,0 +1,355 @@
+const Cab = require("../../models/AdminModels/cab.model");
+const Driver = require("../../models/AdminModels/driver.model");
+const mongoose = require("mongoose");
+
+//✅ Format service type
+const formatServiceType = (input = {}) => {
+  const result = {};
+  if (input.oneWay === "true" || input.oneWay === true) result.oneWay = true;
+  if (input.rental === "true" || input.rental === true) result.rental = true;
+  if (input.outStation === "true" || input.outStation === true)
+    result.outStation = true;
+  return result;
+};
+
+//✅ Add Cab
+const addCab = async (req, res) => {
+  try {
+    const {
+      vehicleType,
+      tagLine,
+      vehicleNo,
+      driverName,
+      address,
+      mobile,
+      price,
+      rateType,
+      serviceType,
+    } = req.body;
+
+    // ✅ Validate required fields
+    if (
+      !vehicleType ||
+      !tagLine ||
+      !vehicleNo ||
+      !driverName ||
+      !address ||
+      !mobile ||
+      !price ||
+      !rateType ||
+      !serviceType
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required",
+      });
+    }
+
+    // ✅ Validate image
+    const image = req.file?.path;
+    if (!image) {
+      return res.status(400).json({
+        success: false,
+        message: "Image is required",
+      });
+    }
+
+    // ✅ Validate vehicle type
+    const validTypes = Cab.schema.path("vehicleType").enumValues;
+    if (!validTypes.includes(vehicleType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vehicle type",
+      });
+    }
+
+    // ✅ Check if vehicle number already exists
+    const existingCab = await Cab.findOne({
+      vehicleNo: vehicleNo.toUpperCase(),
+    });
+    if (existingCab) {
+      return res.status(400).json({
+        success: false,
+        message: "Vehicle number already exists",
+      });
+    }
+
+    // ✅ Check if driver exists by name
+    const driver = await Driver.findOne({
+      driverName: driverName, // make sure your form sends correct key
+    });
+
+    if (!driver) {
+      return res.status(400).json({
+        success: false,
+        message: "Driver not found by this name",
+      });
+    }
+
+    // ✅ Format the serviceType dynamically
+    const formattedServiceType = formatServiceType(serviceType);
+
+    // ✅ Create the cab
+    const cab = await Cab.create({
+      vehicleType,
+      tagLine,
+      vehicleNo: vehicleNo.toUpperCase(),
+      driverName: driver._id,
+      address,
+      mobile,
+      price,
+      rateType,
+      serviceType: formattedServiceType,
+      image,
+    });
+
+    const cabObj = cab.toObject();
+    const filterServiceType = {};
+    for (const key in cabObj.serviceType) {
+      if (cabObj.serviceType[key]) {
+        filterServiceType[key] = true;
+      }
+    }
+    cab.serviceType = filterServiceType;
+    return res.status(201).json({
+      success: true,
+      message: "Cab added successfully",
+      cab,
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Error adding cab",
+      error: error.message,
+    });
+  }
+};
+
+//✅ Get All Cabs
+const getallCabs = async (req, res) => {
+  try {
+    let { page = 1, limit = 10, search = "", sortOrder = "" } = req.query;
+    page = parseInt(page);
+    limit = parseInt(limit);
+
+    // Search filter (match against vehicleType, vehicleNo, tagLine)
+    const searchFilter = {
+      isDeleted: false,
+      $or: [
+        { vehicleType: { $regex: search, $options: "i" } },
+        { vehicleNo: { $regex: search, $options: "i" } },
+        { tagLine: { $regex: search, $options: "i" } },
+      ],
+    };
+
+    // Total count and paginated fetch
+    const [totalCabs, cabs] = await Promise.all([
+      Cab.countDocuments(searchFilter),
+      Cab.find(searchFilter)
+        .populate("driverName", "driverName")
+        .select("_id image vehicleType  rateType price driverName")
+        .sort(
+          sortOrder === "asc"
+            ? { price: 1 }
+            : sortOrder === "desc"
+            ? { price: -1 }
+            : {}
+        )
+        .skip((page - 1) * limit)
+        .limit(limit),
+    ]);
+
+    // Format response
+    const formattedCabs = cabs.map((cab) => ({
+      id: cab._id,
+      image: cab.image,
+      vehicle: cab.vehicleType,
+      driverName: cab.driverName,
+      rate: `₹${cab.price}/` + (cab.rateType === "Per KM" ? "Km" : "Hour"),
+    }));
+
+    const totalPages = Math.ceil(totalCabs / limit);
+    const hasPrevious = page > 1;
+    const hasNext = page < totalPages;
+
+    return res.status(200).json({
+      success: true,
+      message: "All Cabs Fetched Successfully",
+      totalCabs,
+      totalPages,
+      currentPage: page,
+      previous: hasPrevious,
+      next: hasNext,
+      cabs: formattedCabs,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Fetch All Cabs",
+      error: error.message,
+    });
+  }
+};
+
+//✅ Get Cab By Id
+const getCabById = async (req, res) => {
+  try {
+    const cab = await Cab.findById(req.params.id).populate(
+      "driverName",
+      "driverName"
+    );
+    if (!cab) {
+      return res.status(404).json({
+        success: false,
+        message: "Cab not found",
+      });
+    }
+
+    //✅ Filter ServiceType
+    const filteredServiceType = {};
+    for (const [key, value] of Object.entries(cab.serviceType)) {
+      if (value === true && key !== "isDeleted") {
+        filteredServiceType[key] = true;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Cab fetched successfully",
+      cab: {
+        _id: cab._id,
+        image: cab.image,
+        vehicleType: cab.vehicleType,
+        price: cab.price,
+        rateType: cab.rateType,
+        driverName: cab.driverName.driverName,
+        serviceType: filteredServiceType,
+        vehicleNo: cab.vehicleNo,
+        tagLine: cab.tagLine,
+        address: cab.address,
+        mobile: cab.mobile,
+      },
+    });
+
+    //Filter ServiceType
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Fetch Cab By Id",
+      error: error.message,
+    });
+  }
+};
+
+//✅ Update Cab by Id
+const updateCabById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      vehicleType,
+      tagLine,
+      vehicleNo,
+      driverName,
+      address,
+      mobile,
+      price,
+      rateType,
+      serviceType,
+    } = req.body;
+    const image = req.file?.path;
+
+    let cab = await Cab.findById(id);
+    if (!cab) {
+      return res.status(404).json({
+        success: false,
+        message: "Cab not found",
+      });
+    }
+
+    if (image) {
+      cab.image = image;
+    }
+    if (vehicleType) {
+      cab.vehicleType = vehicleType;
+    }
+    if (tagLine) {
+      cab.tagLine = tagLine;
+    }
+    if (vehicleNo) {
+      cab.vehicleNo = vehicleNo;
+    }
+    if (driverName) {
+      cab.driverName = driverName;
+    }
+    if (address) {
+      cab.address = address;
+    }
+    if (mobile) {
+      cab.mobile = mobile;
+    }
+    if (price) {
+      cab.price = price;
+    }
+    if (rateType) {
+      cab.rateType = rateType;
+    }
+    if (serviceType) {
+      cab.serviceType = serviceType;
+    }
+    await cab.save();
+    return res.status(200).json({
+      success: true,
+      message: "Cab updated successfully",
+      cab,
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Update Cab By Id",
+      error: error.message,
+    });
+  }
+};
+
+//✅ Delete Cab By id
+const deletCabById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Cab Id",
+      });
+    }
+    const cab = await Cab.findByIdAndUpdate(id, { isDeleted: true });
+    if (!cab) {
+      return res.status(404).json({
+        success: false,
+        message: "Cab not found",
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Cab deleted successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Delete Cab By Id",
+      error: error.message,
+    });
+  }
+};
+
+module.exports = {
+  addCab,
+  getallCabs,
+  getCabById,
+  updateCabById,
+  deletCabById,
+};

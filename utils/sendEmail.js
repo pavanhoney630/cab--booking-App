@@ -31,7 +31,7 @@ const sendPasswordResetEmail = async (admin) => {
     };
  
     await transport.sendMail(mailOptions); // Send email
-    return { success: true, message: 'Password reset email sent successfully.' };
+    return { success: true, message: 'Password reset email sent successfully.', otp };
   } catch (error) {
     console.error('Error sending password reset email:', error);
     return { success: false, message: 'Failed to send password reset email.' };

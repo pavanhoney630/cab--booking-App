@@ -1,4 +1,5 @@
 const Driver = require("../../models/AdminModels/driver.model");
+const mongoose = require("mongoose");
 
 //✅ create or add driver
 const addDriver = async (req, res) => {
@@ -138,19 +139,68 @@ const addDriver = async (req, res) => {
 //✅ get All Drivers
 const getAllDrivers = async (req, res) => {
   try {
-    const drivers = await Driver.find();
-    res.status(200).json({
+    let { page = 1, limit = 10, search = "", sortOrder = "" } = req.query;
+    page = parseInt(page);
+    limit = parseInt(limit);
+
+    // Create a search filter
+    const searchFilter = {
+      isDeleted: false,
+      $or: [
+        { driverName: { $regex: search, $options: "i" } },
+        { city: { $regex: search, $options: "i" } },
+      ],
+    };
+
+    const [totalDrivers, drivers] = await Promise.all([
+      Driver.countDocuments(searchFilter),
+      Driver.find(searchFilter)
+        .select("driverName mobileNo email city image")
+        .sort(
+          sortOrder === "asc"
+            ? { driverName: 1 }
+            : sortOrder === "desc"
+            ? { driverName: -1 }
+            : {}
+        )
+        .skip((page - 1) * limit)
+        .limit(limit),
+    ]);
+
+    const formattedDrivers = drivers.map(driver => ({
+      id: driver._id,
+      image: driver.image,
+      name: driver.driverName,
+      mobileNo: driver.mobileNo,
+      email: driver.email,
+      city: driver.city,
+   
+    }));
+
+    const totalPages = Math.ceil(totalDrivers / limit);
+    const hasPrevious = page > 1;
+    const hasNext = page < totalPages;
+
+    return res.status(200).json({
+      success: true,
       message: "Drivers fetched successfully",
-      data: drivers,
+      totalDrivers,
+      totalPages,
+      currentPage: page,
+      previous: hasPrevious,
+      next: hasNext,
+      drivers: formattedDrivers,
     });
   } catch (error) {
     console.error("Get All Drivers Error:", error);
     res.status(500).json({
+      success: false,
       message: "Something went wrong while fetching drivers",
       error: error.message,
     });
   }
 };
+
 
 
 //✅ Get Driver By id
@@ -193,8 +243,8 @@ const updateDriverById = async (req, res) => {
       panCardNumber: updateFields.panCardNumber || existingDriver.panCardNumber,
 
       // Preserve the existing guarantors by default
-      guarantor1: existingDriver.guarantor1.toObject(),
-      guarantor2: existingDriver.guarantor2.toObject()
+      guarantor1: existingDriver.guarantor1,
+      guarantor2: existingDriver.guarantor2
     };
  
     // Handle guarantors update carefully
@@ -260,9 +310,41 @@ const updateDriverById = async (req, res) => {
   }
 };
 
+//✅ Delete Driver By id
+const deleteDriverById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Driver Id",
+      });
+    }
+    const driver = await Driver.findByIdAndUpdate(id, { isDeleted: true });
+    if (!driver) {
+      return res.status(404).json({
+        success: false,
+        message: "Driver not found",
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Driver deleted successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Delete Driver By Id",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   addDriver,
   getAllDrivers,
   getDriverById,
-  updateDriverById
+  updateDriverById,
+  deleteDriverById
 };

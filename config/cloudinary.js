@@ -10,7 +10,7 @@ cloudinary.config({
 });
 
 const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
+  cloudinary,
   params: async (req, file) => {
     const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
 
@@ -18,9 +18,7 @@ const storage = new CloudinaryStorage({
     const videoFormats = ["mp4", "mov", "avi", "mkv"];
     const documentFormats = ["pdf", "doc", "docx", "xls", "xlsx"];
 
-    if (
-      ![...imageFormats, ...videoFormats, ...documentFormats].includes(ext)
-    ) {
+    if (![...imageFormats, ...videoFormats, ...documentFormats].includes(ext)) {
       throw new Error(
         "Invalid file type. Allowed formats: PNG, JPG, JPEG, WEBP, MP4, MOV, AVI, MKV, PDF, DOC, DOCX, XLS, XLSX."
       );
@@ -32,22 +30,27 @@ const storage = new CloudinaryStorage({
       ? "video"
       : "raw";
 
+    // ✅ Use 'upload' instead of 'authenticated' for public access
+    const type = "upload";
+
     return {
       folder: "Cab_Booking",
       resource_type,
+      type,
       public_id: `${Date.now()}-${file.originalname}`,
-      type: "upload",
     };
   },
 });
 
 const upload = multer({ storage });
 
-const getCloudinaryUrl = (public_id, resource_type = "raw") => {
-  return cloudinary.url(public_id, {
-    resource_type: resource_type,
-    flags: "attachment:false",
+const getPublicCloudinaryUrl = (public_id, resource_type = "raw") => {
+  return cloudinary.url(`Cab_Booking/${public_id}`, {
+    resource_type,
+    type: "upload",
+    secure: true,
+    flags: "attachment:false", // ✅ Inline display instead of download
   });
 };
 
-module.exports = { upload, cloudinary, getCloudinaryUrl };
+module.exports = { upload, cloudinary, getPublicCloudinaryUrl };
