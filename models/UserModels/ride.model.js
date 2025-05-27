@@ -42,7 +42,7 @@ const rentalRideSchema = new mongoose.Schema(
   {
     rideType: {
       type: String,
-      enum: ["One Way", "Rental", "Outstation"]
+      enum: ["One Way", "Rental", "OutStation"]
     },
     pickups: {
       type: String,

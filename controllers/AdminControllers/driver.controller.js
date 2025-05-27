@@ -148,7 +148,6 @@ const getAllDrivers = async (req, res) => {
       isDeleted: false,
       $or: [
         { driverName: { $regex: search, $options: "i" } },
-        { city: { $regex: search, $options: "i" } },
       ],
     };
 
@@ -170,10 +169,9 @@ const getAllDrivers = async (req, res) => {
     const formattedDrivers = drivers.map(driver => ({
       id: driver._id,
       image: driver.image,
-      name: driver.driverName,
-      mobileNo: driver.mobileNo,
+      fullName: driver.driverName,
+      phoneNumber: driver.mobileNo,
       email: driver.email,
-      city: driver.city,
    
     }));
 

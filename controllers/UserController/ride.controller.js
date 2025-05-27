@@ -31,7 +31,7 @@ const createRide = async (req, res) => {
     }
 
     // Enum validation
-    const validRideTypes = ["One Way", "Rental", "Outstation"];
+    const validRideTypes = ["One Way", "Rental", "OutStation"];
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
     const validRelationships = [
@@ -217,7 +217,7 @@ const getRideById = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Rental ride fetched successfully",
-      data: ride,
+      ride,
     });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });

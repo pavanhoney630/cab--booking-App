@@ -41,7 +41,7 @@ const createReferEarn = async (req, res) => {
   };
   
 //✅ Get ReferEarn
-const getReferEarn = async (req, res) => {
+const getAllReferEarn = async (req, res) => {
   try {
     const referEarn = await ReferEarnModel.find();
    return res.status(200).json({
@@ -141,7 +141,7 @@ const updateReferEarn = async (req, res) => {
 
 module.exports = {
     createReferEarn,
-    getReferEarn,
+    getAllReferEarn,
     getReferEarnById ,
     updateReferEarn
 }

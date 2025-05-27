@@ -127,7 +127,7 @@ const addCab = async (req, res) => {
 };
 
 //✅ Get All Cabs
-const getallCabs = async (req, res) => {
+const getAllCabs = async (req, res) => {
   try {
     let { page = 1, limit = 10, search = "", sortOrder = "" } = req.query;
     page = parseInt(page);
@@ -222,14 +222,15 @@ const getCabById = async (req, res) => {
         _id: cab._id,
         image: cab.image,
         vehicleType: cab.vehicleType,
-        price: cab.price,
-        rateType: cab.rateType,
-        driverName: cab.driverName.driverName,
-        serviceType: filteredServiceType,
-        vehicleNo: cab.vehicleNo,
         tagLine: cab.tagLine,
+        vehicleNo: cab.vehicleNo,
+        driverName: cab.driverName.driverName,
         address: cab.address,
         mobile: cab.mobile,
+        price: `₹${cab.price}/` + (cab.rateType === "Per KM" ? "Km" : "Hour"),
+        serviceType: filteredServiceType,
+    
+    
       },
     });
 
@@ -348,7 +349,7 @@ const deletCabById = async (req, res) => {
 
 module.exports = {
   addCab,
-  getallCabs,
+  getAllCabs,
   getCabById,
   updateCabById,
   deletCabById,
