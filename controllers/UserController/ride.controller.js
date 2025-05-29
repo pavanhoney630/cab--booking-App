@@ -1,8 +1,12 @@
 const Ride = require("../../models/UserModels/ride.model");
+const  getFare  = require("../../utils/getfare");
+const  getDistanceTime  = require("../../utils/getDistanceTime");
 
 
+
+ 
 //✅ Create Ride
-const createRide = async (req, res) => {
+ const createRide = async (req, res) => {
   try {
     const {
       rideType,
@@ -16,63 +20,48 @@ const createRide = async (req, res) => {
       user,
     } = req.body;
 
-    // Validation check
-    if (
-      !pickupLocation ||
-      !selectedPackage ||
-      !userFor ||
-      !pickups ||
-      !user
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "pleas give all the required feilds",
-      });
-    }
-
-    // Enum validation
     const validRideTypes = ["One Way", "Rental", "OutStation"];
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
-    const validRelationships = [
-      "Friend",
-      "Relative",
-      "Mother",
-      "Father",
-      "Sibiling",
-    ];
-    const validPackages = ["1hr/10km", "1hr/20km", "1hr/30km","1hr/40km","1hr/50km", "1hr/60km"];
+    const validRelationships = ["Friend", "Relative", "Mother", "Father", "Sibiling"];
+    const validPackages = ["1hr/10km", "1hr/20km", "1hr/30km", "1hr/40km", "1hr/50km", "1hr/60km"];
+
+    // General validation
+    if (!rideType || !pickupLocation || !pickups || !userFor || !user) {
+      return res.status(400).json({ success: false, message: "Missing required fields" });
+    }
 
     if (!validRideTypes.includes(rideType)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid rideType value" });
+      return res.status(400).json({ success: false, message: "Invalid rideType value" });
     }
 
     if (!validPickups.includes(pickups)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid pickups value" });
+      return res.status(400).json({ success: false, message: "Invalid pickups value" });
     }
 
     if (!validUserFor.includes(userFor)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid userFor value" });
+      return res.status(400).json({ success: false, message: "Invalid userFor value" });
     }
 
-    if (!validPackages.includes(selectedPackage)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid selectedPackage value" });
+    // Validate selectedPackage for Rental or OutStation
+    if (["Rental", "OutStation"].includes(rideType)) {
+      if (!selectedPackage || !validPackages.includes(selectedPackage)) {
+        return res.status(400).json({
+          success: false,
+          message: "selectedPackage is required and must be valid for Rental or OutStation rides",
+        });
+      }
+    } else if (rideType === "One Way" && selectedPackage) {
+      return res.status(400).json({
+        success: false,
+        message: "selectedPackage should not be provided for One Way rides",
+      });
     }
 
+    // Validate forOthers block
     if (userFor === "For Others") {
       if (
-        !forOthers ||
-        !forOthers.fullName ||
-        !forOthers.relationship ||
-        !forOthers.mobileNumber
+        !forOthers || !forOthers.fullName || !forOthers.relationship || !forOthers.mobileNumber
       ) {
         return res.status(400).json({
           success: false,
@@ -88,7 +77,7 @@ const createRide = async (req, res) => {
       }
     }
 
-    // Pickup Later Validation
+    // Validate pickupLater
     if (pickups === "Pickup Later") {
       if (!pickupLater || !pickupLater.pickupDate || !pickupLater.pickupTime) {
         return res.status(400).json({
@@ -98,7 +87,10 @@ const createRide = async (req, res) => {
       }
     }
 
-    //validation for dropLocation
+    // Distance and fare for One Way rides
+    let calculatedDistance = null;
+    let fareEstimate = null;
+
     if (rideType === "One Way") {
       if (!dropLocation) {
         return res.status(400).json({
@@ -106,8 +98,21 @@ const createRide = async (req, res) => {
           message: "dropLocation is required for 'One Way' rides",
         });
       }
+
+      try {
+        const { distance, duration } = await getDistanceTime(pickupLocation, dropLocation);
+        calculatedDistance = parseFloat((distance.value / 1000).toFixed(1)); // in km, fixed to 2 decimals
+        fareEstimate = await getFare(pickupLocation, dropLocation);
+      } catch (error) {
+        return res.status(500).json({
+          success: false,
+          message: "Error calculating distance/fare using GoMaps API",
+          error: error.message,
+        });
+      }
     }
 
+    // Create new ride object
     const newRide = new Ride({
       rideType,
       pickups,
@@ -116,8 +121,9 @@ const createRide = async (req, res) => {
       forOthers: userFor === "For Others" ? forOthers : undefined,
       pickupLocation,
       dropLocation: rideType === "One Way" ? dropLocation : undefined,
-      selectedPackage,
+      selectedPackage: ["Rental", "OutStation"].includes(rideType) ? selectedPackage : undefined,
       user,
+      distance: `${calculatedDistance}km` || undefined,
     });
 
     await newRide.save();
@@ -125,10 +131,16 @@ const createRide = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Ride created successfully",
-      data: newRide,
+      newRide,
+      fareEstimate: fareEstimate || undefined,
     });
+
   } catch (error) {
-    return res.status(500).json({ success: false, error: error.message });
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
   }
 };
 

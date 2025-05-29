@@ -20,32 +20,34 @@ connectDB();
 
 // ✅ routes
 
-//Admin routes
+//Admin Import Routes
 const adminRoutes = require("./routes/AdminRoutes/admin.routes");
 const settingsRoutes = require("./routes/AdminRoutes/settings.routes");
 const driverRoutes = require("./routes/AdminRoutes/driver.routes");
 const referEarnRoutes = require("./routes/AdminRoutes/referEarn.routes");
 const cabRoutes = require("./routes/AdminRoutes/cab.routes");
 
+//Driver Import Routes
+const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
 
 
 
-
-//User Routes
+//User Import Routes
 const userRoutes = require("./routes/userRoutes/user.routes");
 const rideRoutes = require("./routes/userRoutes/ride.routes");
 
 
-//Admin routes
+//Admin Use Routes
 app.use("/api/admin", adminRoutes)
 app.use("/api/driver", driverRoutes);
 app.use("/api/referEarn", referEarnRoutes);
 app.use("/api", settingsRoutes);
 app.use("/api/cab", cabRoutes);
 
+//Driver Use Routes
+app.use("/api/driverAuth", driverAuthRoutes);
 
-
-//User Routes
+//User Use Routes
 app.use("/api/user", userRoutes);
 app.use("/api/ride", rideRoutes);
 

@@ -225,7 +225,15 @@ const updateDriverById = async (req, res) => {
     const { id } = req.params;
     const updateFields = req.body;
  
+      //✅ Parse guarantor fields if sent as JSON strings (from form-data)
+      if (typeof updateFields.guarantor1 === 'string') {
+        updateFields.guarantor1 = JSON.parse(updateFields.guarantor1);
+      }
+      if (typeof updateFields.guarantor2 === 'string') {
+        updateFields.guarantor2 = JSON.parse(updateFields.guarantor2);
+      }
     
+      //✅ Find existing driver
     const existingDriver = await Driver.findById(id);
     if (!existingDriver) {
       return res.status(404).json({ message: "Driver not found" });
@@ -240,29 +248,27 @@ const updateDriverById = async (req, res) => {
       aadharNumber: updateFields.aadharNumber || existingDriver.aadharNumber,
       panCardNumber: updateFields.panCardNumber || existingDriver.panCardNumber,
 
-      // Preserve the existing guarantors by default
+      //✅ Preserve the existing guarantors by default
       guarantor1: existingDriver.guarantor1,
       guarantor2: existingDriver.guarantor2
     };
  
-    // Handle guarantors update carefully
-    if (updateFields.guarantors) {
-      // Only update the guarantors that are provided in the request
-      if (updateFields.guarantors.guarantor1) {
-        updatedData.guarantors.guarantor1 = {
-          ...existingDriver.guarantors.guarantor1.toObject(),
-          ...updateFields.guarantors.guarantor1
-        };
-      }
-      if (updateFields.guarantors.guarantor2) {
-        updatedData.guarantors.guarantor2 = {
-          ...existingDriver.guarantors.guarantor2.toObject(),
-          ...updateFields.guarantors.guarantor2
-        };
-      }
+    
+    if (updateFields.guarantor1) {
+      updatedData.guarantor1 = {
+        ...existingDriver.guarantor1.toObject(),
+        ...updateFields.guarantor1
+      };
+    }
+
+    if (updateFields.guarantor2) {
+      updatedData.guarantor2 = {
+        ...existingDriver.guarantor2.toObject(),
+        ...updateFields.guarantor2
+      };
     }
  
-    // Handle file updates if needed
+    //✅ Handle file updates if needed
     const image = req.files?.image?.[0]?.path;
     const aadharCardImage = req.files?.aadharCardImage?.[0]?.path;
     const panCardImage = req.files?.panCardImage?.[0]?.path;

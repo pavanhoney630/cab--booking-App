@@ -10,16 +10,17 @@ const DriverSchema = new mongoose.Schema(
   {
     driverName: { type: String, required: true },
     mobileNo: {
-      type: String,
+      type: Number,
       unique: true,
       required: true,
       match: [/^[0-9]{10}$/, "Mobile number must be 10 digits"],
     },
     city: { type: String, required: true },
     address: { type: String, required: true },
-    email: { type: String, 
-      unique: true, 
-      required: [true,"Email is Required" ]
+    email: {
+      type: String,
+      unique: true,
+      required: [true, "Email is Required"],
     },
 
     image: { type: String },
@@ -38,6 +39,16 @@ const DriverSchema = new mongoose.Schema(
 
     guarantor1: { type: GuarantorSchema, required: true },
     guarantor2: { type: GuarantorSchema, required: true },
+    otp: {
+      type: Number,
+    },
+    otpExpiresAt: {
+      type: Date,
+    },
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
     isDeleted: {
       type: Boolean,
       default: false,

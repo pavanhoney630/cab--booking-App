@@ -53,7 +53,7 @@ const rentalRideSchema = new mongoose.Schema(
     pickupLater: {
       type: pickupLaterSchema,
       required: function () {
-        return this.pickups === "Pickup later";
+        return this.pickups === "Pickup Later";
       }
     },
     userFor: {
@@ -73,17 +73,24 @@ const rentalRideSchema = new mongoose.Schema(
     },
     dropLocation: {
       type: String,
+      default: []
     },
     selectedPackage: {
       type: String,
-      required: true
+      required: function() {
+        return ["Rental", "OutStation"].includes(this.rideType);
+      }
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true
-    }
+    },
+    distance: {
+      type: String,
+      get: v => `${Math.round(v)} Km`    
   },
+},
   { timestamps: true }
 );
  
