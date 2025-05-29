@@ -1,5 +1,5 @@
 const Ride = require("../../models/UserModels/ride.model");
-const  getFare  = require("../../utils/getfare");
+const  getFare  = require("../../utils/getFare");
 const  getDistanceTime  = require("../../utils/getDistanceTime");
 
 
