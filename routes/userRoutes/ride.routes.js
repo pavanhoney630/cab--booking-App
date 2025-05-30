@@ -8,9 +8,11 @@ const {
   getPickupOptions,
   getRelationshipOptions,
   getValidPackages,
+  normalRide,
 } = require("../../controllers/UserController/ride.controller");
  
 // Rental Ride Router
+router.post("/planRide", normalRide);
 router.post("/createRide", createRide);
 router.get("/getAllRide", getAllRides)
 router.get("/getRideById/:id", getRideById); 

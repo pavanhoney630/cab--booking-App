@@ -36,6 +36,7 @@ const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
 const userRoutes = require("./routes/userRoutes/user.routes");
 const rideRoutes = require("./routes/userRoutes/ride.routes");
 const savePlacesRoutes = require("./routes/userRoutes/savePlaces.routes");
+const mapRoutes = require("./routes/userRoutes/map.routes");
 
 //Admin Use Routes
 app.use("/api/admin", adminRoutes)
@@ -51,6 +52,7 @@ app.use("/api/driverAuth", driverAuthRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/ride", rideRoutes);
 app.use("/api/savePlaces", savePlacesRoutes);
+app.use("/api/map", mapRoutes);
 
 // ✅ server listening
 const PORT = process.env.PORT || 3000;

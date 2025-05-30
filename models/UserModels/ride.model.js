@@ -90,6 +90,14 @@ const rentalRideSchema = new mongoose.Schema(
       type: String,
       get: v => `${Math.round(v)} Km`    
   },
+  duration: {
+    type: String,
+  },
+  fareEstimate: {
+    auto: Number,
+    car: Number,
+    bike: Number
+  }  
 },
   { timestamps: true }
 );

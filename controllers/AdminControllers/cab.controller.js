@@ -347,10 +347,51 @@ const deletCabById = async (req, res) => {
   }
 };
 
+//✅DropDown Api For Vehicle Type
+const getVehicleTypeOptions = (req, res) => {
+  try {
+    const options = [
+      "Auto",
+      "Bike",
+      "Hatchback",
+      "Sedan",
+      "SUV",
+      "MPV",
+      "Taxi",
+      "Luxury",
+      "Electric",
+    ];
+   return res.status(200).json({ success: true, options });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Get Vehicle Type Options",
+      error: error.message,
+    });
+  }
+};
+
+//✅DropDown Api For Rate Type
+const getRateTypeOptions = (req, res) => {
+  try {
+    const options = ["Per KM", "Per Hour"];
+    return res.status(200).json({ success: true, options });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Get Rate Type Options",
+      error: error.message,
+    });
+  }
+};
 module.exports = {
   addCab,
   getAllCabs,
   getCabById,
   updateCabById,
   deletCabById,
+  getVehicleTypeOptions,
+  getRateTypeOptions,
 };

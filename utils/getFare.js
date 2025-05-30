@@ -1,4 +1,4 @@
-const getDistanceTime = require('./getDistanceTime');
+const {getDistanceTime} = require('../services/map.services');
 
 const getFare =  async(pickup, destination) => {
   if (!pickup || !destination) {

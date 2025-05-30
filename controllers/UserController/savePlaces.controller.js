@@ -1,7 +1,7 @@
 const savedPlaces = require("../../models/UserModels/savePlaces.model");
 
 
-//Add Saved Places
+//✅Add Saved Places
 const addPlaces = async(req, res) =>{
     try {
        const{title, address} = req.body;
