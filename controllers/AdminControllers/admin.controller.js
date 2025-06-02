@@ -198,10 +198,10 @@ const resetPassword = async (req, res) => {
     admin.isVerified = false; 
     await admin.save();
 
-    return res.json({ message: "Password reset successful." });
+    return res.status(200).json({success: true, message: "Password reset successful." });
   } catch (error) {
     console.error("Error in resetPassword:", error);
-    return res.status(500).json({ message: "Server Error." });
+    return res.status(500).json({ success: false, message: "Server Error." });
   }
 };
 
@@ -270,7 +270,7 @@ const UpdateProfile = async (req, res) => {
   }
 };
 
-//Logout
+//✅Logout
 const logout = async(req, res) =>{
   try {
     res.clearCookie("token");
