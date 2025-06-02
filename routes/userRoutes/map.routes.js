@@ -4,6 +4,6 @@ const {getCoordinates, getDistanceAndTime, getAutoSuggestion} = require("../../c
 
 router.get("/getCoordinates", getCoordinates);
 router.get("/getDistanceAndTime", getDistanceAndTime);
-router.get("/getAutoSuggestion", getAutoSuggestion);
+router.get("/get-suggestion", getAutoSuggestion);
 
 module.exports = router;

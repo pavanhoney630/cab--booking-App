@@ -69,11 +69,11 @@ const rentalRideSchema = new mongoose.Schema(
     },
     pickupLocation: {
       type: String,
-      required: true
+    
     },
     dropLocation: {
-      type: String,
-      default: []
+      type:mongoose.Schema.Types.Mixed,
+      
     },
     selectedPackage: {
       type: String,

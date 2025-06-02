@@ -39,6 +39,50 @@ const getDistanceTime = async (origin, destination) => {
   }
 };
 
+const getFare = async (totalDistanceMeters, totalDurationSeconds) => {
+  if (!totalDistanceMeters || !totalDurationSeconds) {
+    throw new Error("Both totalDistanceMeters and totalDurationSeconds are required");
+  }
+
+  const baseFare = {
+    auto: 30,
+    car: 50,
+    bike: 20
+  };
+
+  const perKmRate = {
+    auto: 10,
+    car: 15,
+    bike: 8
+  };
+
+  const perMinuteRate = {
+    auto: 2,
+    car: 3,
+    bike: 1.5
+  };
+
+  const fare = {
+    auto: Math.round(
+      baseFare.auto +
+      (totalDistanceMeters / 1000) * perKmRate.auto +
+      (totalDurationSeconds / 60) * perMinuteRate.auto
+    ),
+    car: Math.round(
+      baseFare.car +
+      (totalDistanceMeters / 1000) * perKmRate.car +
+      (totalDurationSeconds / 60) * perMinuteRate.car
+    ),
+    bike: Math.round(
+      baseFare.bike +
+      (totalDistanceMeters / 1000) * perKmRate.bike +
+      (totalDurationSeconds / 60) * perMinuteRate.bike
+    )
+  };
+
+  return fare;
+};
+
 // ✅ Get Address Coordinates
 const getAddressCoordinate = async (address) => {
   try {
@@ -111,6 +155,7 @@ const getDriversInTheRadius = async (ltd, lng, radius) => {
 
 module.exports = {
   getDistanceTime,
+  getFare,
   getAddressCoordinate,
   getAutoCompleteSuggestions,
   getDriversInTheRadius,

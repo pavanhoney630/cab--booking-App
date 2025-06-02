@@ -35,10 +35,16 @@ const cabSchema = new mongoose.Schema(
       trim: true,
     },
     driverName: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Driver",
-      required: [true, "Driver name is required"],
-      trim: true,
+      _id: {
+        type: mongoose.Schema.Types.ObjectId,
+        required: true,
+        ref: "Driver",
+      },
+      name: {
+        type: String,
+        required: true,
+        trim: true,
+      },
     },
     address: {
       type: String,

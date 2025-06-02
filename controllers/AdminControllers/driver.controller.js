@@ -39,40 +39,40 @@ const addDriver = async (req, res) => {
       });
     }
 
-    // Check if files are uploaded
-    if (!req.files || Object.keys(req.files).length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "No files were uploaded"
-      });
-    }
+    // // Check if files are uploaded
+    // if (!req.files || Object.keys(req.files).length === 0) {
+    //   return res.status(400).json({
+    //     success: false,
+    //     message: "No files were uploaded"
+    //   });
+    // }
 
-    const {
-      image,
-      aadharCardImage,
-      panCardImage,
-      licenceCardImage,
-      vehicleRCImage,
-      otherDocuments,
-    } = req.files;
-    // console.log(req.files);
+    // const {
+    //   image,
+    //   aadharCardImage,
+    //   panCardImage,
+    //   licenceCardImage,
+    //   vehicleRCImage,
+    //   otherDocuments,
+    // } = req.files;
+    // // console.log(req.files);
 
-    // Validate required files
-    if (!image || !aadharCardImage || !licenceCardImage || !vehicleRCImage || !panCardImage) {
-      return res.status(400).json({
-        success: false,
-        message: "Required files must be uploaded: image, aadharCardImage, panCardImage, licenceCardImage, vehicleRCImage"
-      });
-    }
+    // // Validate required files
+    // if (!image || !aadharCardImage || !licenceCardImage || !vehicleRCImage || !panCardImage) {
+    //   return res.status(400).json({
+    //     success: false,
+    //     message: "Required files must be uploaded: image, aadharCardImage, panCardImage, licenceCardImage, vehicleRCImage"
+    //   });
+    // }
 
 
-    let otherDocumentsPaths = [];
+    // let otherDocumentsPaths = [];
 
-    if (otherDocuments && Array.isArray(otherDocuments)) {
-      otherDocumentsPaths = otherDocuments.map(doc => doc.path);
-    } else if (otherDocuments) {
-      otherDocumentsPaths = [otherDocuments.path];
-    }
+    // if (otherDocuments && Array.isArray(otherDocuments)) {
+    //   otherDocumentsPaths = otherDocuments.map(doc => doc.path);
+    // } else if (otherDocuments) {
+    //   otherDocumentsPaths = [otherDocuments.path];
+    // }
     
     // Create guarantor objects
     const guarantor1 = {
@@ -94,14 +94,14 @@ const addDriver = async (req, res) => {
       city,
       address, // ADD THIS
       email,
-      image: image[0].path,
+      // image: image[0].path,
       aadharNumber,
-      aadharCardImage: aadharCardImage[0].path,
+      // aadharCardImage: aadharCardImage[0].path,
       panCardNumber,
-      panCardImage: panCardImage[0].path,
-      licenceCardImage: licenceCardImage[0].path,
-      vehicleRCImage: vehicleRCImage[0].path,
-      otherDocuments: otherDocumentsPaths,
+      // panCardImage: panCardImage[0].path,
+      // licenceCardImage: licenceCardImage[0].path,
+      // vehicleRCImage: vehicleRCImage[0].path,
+      // otherDocuments: otherDocumentsPaths,
       guarantor1,
       guarantor2
     });
