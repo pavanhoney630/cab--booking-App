@@ -76,8 +76,8 @@ const addCab = async (req, res) => {
 
     // ✅ Check if driver exists by name
     const driver = await Driver.findOne({
-      driverName: driverName, // make sure your form sends correct key
-    });
+      driverName: driverName, 
+    })
 
     if (!driver) {
       return res.status(400).json({
@@ -90,7 +90,7 @@ const addCab = async (req, res) => {
     const formattedServiceType = formatServiceType(serviceType);
 
     // ✅ Create the cab
-    const cab = await Cab.create({
+    let cab = await Cab.create({
       vehicleType,
       tagLine,
       vehicleNo: vehicleNo.toUpperCase(),
@@ -102,6 +102,8 @@ const addCab = async (req, res) => {
       serviceType: formattedServiceType,
       image,
     });
+
+    cab = await Cab.findById(cab._id).populate("driverName", "driverName");
 
     const cabObj = cab.toObject();
     const filterServiceType = {};
