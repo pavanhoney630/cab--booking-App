@@ -25,13 +25,13 @@ const DriverSchema = new mongoose.Schema(
 
     image: { type: String },
     aadharNumber: { type: String, unique: true, required: true },
-    aadharCardImage: { type: String, required: true },
+    aadharCardImage: { type: String,  },
 
-    panCardNumber: { type: String, unique: true, required: true },
-    panCardImage: { type: String, required: true },
+    panCardNumber: { type: String, unique: true, },
+    panCardImage: { type: String, },
 
-    licenceCardImage: { type: String, required: true },
-    vehicleRCImage: { type: String, required: true },
+    licenceCardImage: { type: String, },
+    vehicleRCImage: { type: String,  },
     otherDocuments: {
       type: [String],
       default: [],

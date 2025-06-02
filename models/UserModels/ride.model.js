@@ -69,11 +69,11 @@ const rentalRideSchema = new mongoose.Schema(
     },
     pickupLocation: {
       type: String,
-      required: true
+    
     },
     dropLocation: {
-      type: String,
-      default: []
+      type:mongoose.Schema.Types.Mixed,
+      
     },
     selectedPackage: {
       type: String,
@@ -90,6 +90,14 @@ const rentalRideSchema = new mongoose.Schema(
       type: String,
       get: v => `${Math.round(v)} Km`    
   },
+  duration: {
+    type: String,
+  },
+  fareEstimate: {
+    auto: Number,
+    car: Number,
+    bike: Number
+  }  
 },
   { timestamps: true }
 );

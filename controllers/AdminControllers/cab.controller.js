@@ -116,7 +116,22 @@ const addCab = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Cab added successfully",
-      cab,
+      cab:{
+        _id:cab._id,
+        image:cab.image,
+        vehicleType:cab.vehicleType,
+        tagLine:cab.tagLine,
+        vehicleNo:cab.vehicleNo,
+        driverName:{
+          _id:cab.driverName,
+          name:driver.driverName
+        },
+        address:cab.address,
+        mobile:cab.mobile,
+        price:cab.price,
+        rateType:cab.rateType,
+        serviceType:cab.serviceType,
+      },
     });
   } catch (error) {
     console.log(error);
@@ -248,6 +263,7 @@ const getCabById = async (req, res) => {
 };
 
 //✅ Update Cab by Id
+
 const updateCabById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -255,15 +271,25 @@ const updateCabById = async (req, res) => {
       vehicleType,
       tagLine,
       vehicleNo,
-      driverName,
+      driverName, // This can now be a driver name (string)
       address,
       mobile,
       price,
       rateType,
       serviceType,
     } = req.body;
+
     const image = req.file?.path;
 
+    // Validate cab ID
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Cab ID",
+      });
+    }
+
+    // Find the cab
     let cab = await Cab.findById(id);
     if (!cab) {
       return res.status(404).json({
@@ -272,51 +298,52 @@ const updateCabById = async (req, res) => {
       });
     }
 
-    if (image) {
-      cab.image = image;
-    }
-    if (vehicleType) {
-      cab.vehicleType = vehicleType;
-    }
-    if (tagLine) {
-      cab.tagLine = tagLine;
-    }
-    if (vehicleNo) {
-      cab.vehicleNo = vehicleNo;
-    }
+    const updates = {};
+    if (image) updates.image = image;
+    if (vehicleType) updates.vehicleType = vehicleType;
+    if (tagLine) updates.tagLine = tagLine;
+    if (vehicleNo) updates.vehicleNo = vehicleNo;
+    if (address) updates.address = address;
+    if (mobile) updates.mobile = mobile;
+    if (price) updates.price = price;
+    if (rateType) updates.rateType = rateType;
+    if (serviceType) updates.serviceType = serviceType;
+
+    // 👇 Convert driverName (string) to driver's _id
     if (driverName) {
-      cab.driverName = driverName;
+      const driver = await Driver.findOne({ driverName: driverName.trim() });
+      if (!driver) {
+        return res.status(404).json({
+          success: false,
+          message: "Driver not found by this name",
+        });
+      }
+      updates.driverName = driver._id;
     }
-    if (address) {
-      cab.address = address;
-    }
-    if (mobile) {
-      cab.mobile = mobile;
-    }
-    if (price) {
-      cab.price = price;
-    }
-    if (rateType) {
-      cab.rateType = rateType;
-    }
-    if (serviceType) {
-      cab.serviceType = serviceType;
-    }
-    await cab.save();
+
+    // Update and populate driver name for response
+    const updatedCab = await Cab.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).populate('driverName', 'driverName');
+
     return res.status(200).json({
       success: true,
       message: "Cab updated successfully",
-      cab,
+      cab: updatedCab,
     });
+
   } catch (error) {
-    console.log(error);
+    console.error("Update Cab Error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed To Update Cab By Id",
+      message: "Failed to update cab",
       error: error.message,
     });
   }
 };
+
 
 //✅ Delete Cab By id
 const deletCabById = async (req, res) => {
@@ -349,10 +376,51 @@ const deletCabById = async (req, res) => {
   }
 };
 
+//✅DropDown Api For Vehicle Type
+const getVehicleTypeOptions = (req, res) => {
+  try {
+    const options = [
+      "Auto",
+      "Bike",
+      "Hatchback",
+      "Sedan",
+      "SUV",
+      "MPV",
+      "Taxi",
+      "Luxury",
+      "Electric",
+    ];
+   return res.status(200).json({ success: true, options });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Get Vehicle Type Options",
+      error: error.message,
+    });
+  }
+};
+
+//✅DropDown Api For Rate Type
+const getRateTypeOptions = (req, res) => {
+  try {
+    const options = ["Per KM", "Per Hour"];
+    return res.status(200).json({ success: true, options });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Get Rate Type Options",
+      error: error.message,
+    });
+  }
+};
 module.exports = {
   addCab,
   getAllCabs,
   getCabById,
   updateCabById,
   deletCabById,
+  getVehicleTypeOptions,
+  getRateTypeOptions,
 };
