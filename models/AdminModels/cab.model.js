@@ -1,22 +1,22 @@
 const mongoose = require("mongoose");
- 
+
 const cabSchema = new mongoose.Schema(
   {
     vehicleType: {
-        type: String,
-        enum: [
-          'Auto',          
-          'Bike',          
-          'Hatchback',     
-          'Sedan',         
-          'SUV',           
-          'MPV',          
-          'Taxi',           
-          'Luxury',        
-          'Electric',     
-        ],
-        required: [true, "Vehicle type is required"],
-      },
+      type: String,
+      enum: [
+        "Auto",
+        "Bike",
+        "Hatchback",
+        "Sedan",
+        "SUV",
+        "MPV",
+        "Taxi",
+        "Luxury",
+        "Electric",
+      ],
+      required: [true, "Vehicle type is required"],
+    },
 
     tagLine: {
       type: String,
@@ -35,16 +35,9 @@ const cabSchema = new mongoose.Schema(
       trim: true,
     },
     driverName: {
-      _id: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true,
-        ref: "Driver",
-      },
-      name: {
-        type: String,
-        required: true,
-        trim: true,
-      },
+      type: String,
+      required: true,
+      trim: true,
     },
     address: {
       type: String,
@@ -79,17 +72,16 @@ const cabSchema = new mongoose.Schema(
         type: Boolean,
         default: false,
       },
-      
     },
-    isDeleted:{
-      type:Boolean,
-      default:false
-    }
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
   }
 );
- 
+
 const Cab = mongoose.model("Cab", cabSchema);
 module.exports = Cab;
