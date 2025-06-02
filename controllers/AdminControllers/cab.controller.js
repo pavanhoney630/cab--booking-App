@@ -26,7 +26,7 @@ const addCab = async (req, res) => {
       rateType,
       serviceType,
     } = req.body;
-
+ 
     // ✅ Validate required fields
     if (
       !vehicleType ||
@@ -44,7 +44,7 @@ const addCab = async (req, res) => {
         message: "All fields are required",
       });
     }
-
+ 
     // ✅ Validate image
     const image = req.file?.path;
     if (!image) {
@@ -53,7 +53,7 @@ const addCab = async (req, res) => {
         message: "Image is required",
       });
     }
-
+ 
     // ✅ Validate vehicle type
     const validTypes = Cab.schema.path("vehicleType").enumValues;
     if (!validTypes.includes(vehicleType)) {
@@ -62,7 +62,7 @@ const addCab = async (req, res) => {
         message: "Invalid vehicle type",
       });
     }
-
+ 
     // ✅ Check if vehicle number already exists
     const existingCab = await Cab.findOne({
       vehicleNo: vehicleNo.toUpperCase(),
@@ -73,28 +73,31 @@ const addCab = async (req, res) => {
         message: "Vehicle number already exists",
       });
     }
-
-    // ✅ Check if driver exists by name
+    // ✅ Check if driver exists by name (case-insensitive match)
+    // console.log("Entered driverName from req.body:", driverName); // Log what was entered
+ 
     const driver = await Driver.findOne({
-      driverName: driverName, 
-    })
-
+      driverName: { $regex: `^${driverName.trim()}$` },
+    });
+ 
+    // console.log("Matched Driver from DB:", driver); // Log the driver document fetched from DB
+ 
     if (!driver) {
       return res.status(400).json({
         success: false,
         message: "Driver not found by this name",
       });
     }
-
+ 
     // ✅ Format the serviceType dynamically
     const formattedServiceType = formatServiceType(serviceType);
-
-    // ✅ Create the cab
-    let cab = await Cab.create({
+ 
+    // ✅ Create the cab (store driverName as string from DB)
+    const cab = await Cab.create({
       vehicleType,
       tagLine,
       vehicleNo: vehicleNo.toUpperCase(),
-      driverName: driver._id,
+      driverName: driver.driverName,
       address,
       mobile,
       price,
@@ -102,9 +105,8 @@ const addCab = async (req, res) => {
       serviceType: formattedServiceType,
       image,
     });
-
-    cab = await Cab.findById(cab._id).populate("driverName", "driverName");
-
+ 
+    // ✅ Format serviceType for response
     const cabObj = cab.toObject();
     const filterServiceType = {};
     for (const key in cabObj.serviceType) {
@@ -112,25 +114,24 @@ const addCab = async (req, res) => {
         filterServiceType[key] = true;
       }
     }
+ 
     cab.serviceType = filterServiceType;
+ 
     return res.status(201).json({
       success: true,
       message: "Cab added successfully",
-      cab:{
-        _id:cab._id,
-        image:cab.image,
-        vehicleType:cab.vehicleType,
-        tagLine:cab.tagLine,
-        vehicleNo:cab.vehicleNo,
-        driverName:{
-          _id:cab.driverName,
-          name:driver.driverName
-        },
-        address:cab.address,
-        mobile:cab.mobile,
-        price:cab.price,
-        rateType:cab.rateType,
-        serviceType:cab.serviceType,
+      cab: {
+        _id: cab._id,
+        image: cab.image,
+        vehicleType: cab.vehicleType,
+        tagLine: cab.tagLine,
+        vehicleNo: cab.vehicleNo,
+        driverName: cab.driverName,
+        address: cab.address,
+        mobile: cab.mobile,
+        price: cab.price,
+        rateType: cab.rateType,
+        serviceType: cab.serviceType,
       },
     });
   } catch (error) {
@@ -241,13 +242,11 @@ const getCabById = async (req, res) => {
         vehicleType: cab.vehicleType,
         tagLine: cab.tagLine,
         vehicleNo: cab.vehicleNo,
-        driverName: cab.driverName.driverName,
+        driverName: cab.driverName,
         address: cab.address,
         mobile: cab.mobile,
         price: `₹${cab.price}/` + (cab.rateType === "Per KM" ? "Km" : "Hour"),
         serviceType: filteredServiceType,
-    
-    
       },
     });
 
@@ -309,31 +308,20 @@ const updateCabById = async (req, res) => {
     if (rateType) updates.rateType = rateType;
     if (serviceType) updates.serviceType = serviceType;
 
-    // 👇 Convert driverName (string) to driver's _id
-    if (driverName) {
-      const driver = await Driver.findOne({ driverName: driverName.trim() });
-      if (!driver) {
-        return res.status(404).json({
-          success: false,
-          message: "Driver not found by this name",
-        });
-      }
-      updates.driverName = driver._id;
-    }
+    if (driverName) updates.driverName = driverName;
 
     // Update and populate driver name for response
     const updatedCab = await Cab.findByIdAndUpdate(
       id,
       { $set: updates },
       { new: true, runValidators: true }
-    ).populate('driverName', 'driverName');
+    ).populate("driverName", "driverName");
 
     return res.status(200).json({
       success: true,
       message: "Cab updated successfully",
       cab: updatedCab,
     });
-
   } catch (error) {
     console.error("Update Cab Error:", error);
     return res.status(500).json({
@@ -343,7 +331,6 @@ const updateCabById = async (req, res) => {
     });
   }
 };
-
 
 //✅ Delete Cab By id
 const deletCabById = async (req, res) => {
@@ -390,7 +377,7 @@ const getVehicleTypeOptions = (req, res) => {
       "Luxury",
       "Electric",
     ];
-   return res.status(200).json({ success: true, options });
+    return res.status(200).json({ success: true, options });
   } catch (error) {
     console.log(error);
     return res.status(500).json({
