@@ -39,49 +39,57 @@ const getDistanceTime = async (origin, destination) => {
   }
 };
 
-const getFare = async (totalDistanceMeters, totalDurationSeconds) => {
-  if (!totalDistanceMeters || !totalDurationSeconds) {
-    throw new Error("Both totalDistanceMeters and totalDurationSeconds are required");
+//✅ Get Fare
+const getFare = async (totalDistanceMeters, totalDurationSeconds, vehicleType) => {
+  if (!totalDistanceMeters || !totalDurationSeconds || !vehicleType) {
+    throw new Error("Distance, duration, and vehicle type are required");
   }
 
   const baseFare = {
-    auto: 30,
-    car: 50,
-    bike: 20
+    Auto: 30,
+    SUV: 50,
+    Bike: 20,
+    Sedan: 40,
+    Hatchback: 35,
+    MPV: 55,
+    Taxi: 45,
+    Luxury: 100,
+    Electric: 25
   };
 
   const perKmRate = {
-    auto: 10,
-    car: 15,
-    bike: 8
+    Auto: 10,
+    SUV: 15,
+    Bike: 8,
+    Sedan: 12,
+    Hatchback: 9,
+    MPV: 16,
+    Taxi: 14,
+    Luxury: 30,
+    Electric: 10
   };
 
   const perMinuteRate = {
-    auto: 2,
-    car: 3,
-    bike: 1.5
+    Auto: 2,
+    SUV: 3,
+    Bike: 1.5,
+    Sedan: 2.5,
+    Hatchback: 2,
+    MPV: 3.2,
+    Taxi: 2.8,
+    Luxury: 5,
+    Electric: 2
   };
 
-  const fare = {
-    auto: Math.round(
-      baseFare.auto +
-      (totalDistanceMeters / 1000) * perKmRate.auto +
-      (totalDurationSeconds / 60) * perMinuteRate.auto
-    ),
-    car: Math.round(
-      baseFare.car +
-      (totalDistanceMeters / 1000) * perKmRate.car +
-      (totalDurationSeconds / 60) * perMinuteRate.car
-    ),
-    bike: Math.round(
-      baseFare.bike +
-      (totalDistanceMeters / 1000) * perKmRate.bike +
-      (totalDurationSeconds / 60) * perMinuteRate.bike
-    )
-  };
+  const fare = Math.round(
+    (baseFare[vehicleType] || 30) +
+    (totalDistanceMeters / 1000) * (perKmRate[vehicleType] || 10) +
+    (totalDurationSeconds / 60) * (perMinuteRate[vehicleType] || 2)
+  );
 
   return fare;
 };
+
 
 // ✅ Get Address Coordinates
 const getAddressCoordinate = async (address) => {

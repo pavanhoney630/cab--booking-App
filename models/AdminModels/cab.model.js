@@ -12,8 +12,6 @@ const cabSchema = new mongoose.Schema(
         "SUV",
         "MPV",
         "Taxi",
-        "Luxury",
-        "Electric",
       ],
       required: [true, "Vehicle type is required"],
     },

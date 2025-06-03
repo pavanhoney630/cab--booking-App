@@ -9,12 +9,17 @@ const {
   getPickupOptions,
   getRelationshipOptions,
   getValidPackages,
+  getAvailableCabsWithFare,
+  confirmRideBooking,
 } = require("../../controllers/UserController/ride.controller");
+const { userValidateToken } = require("../../middlewares/user.middleware");
  
 // Rental Ride Router
-router.post("/bookRide", normalOneWayRideBooking)
-router.post("/bookRentalOrOutstation", rentalOutStationRideBooking);
+router.post("/bookRide", userValidateToken, normalOneWayRideBooking)
+router.post("/bookRentalOrOutstation", userValidateToken, rentalOutStationRideBooking);
+router.get("/getAvailableCabsWithFare", userValidateToken, getAvailableCabsWithFare);
 router.get("/getAllRideBooking", getAllRidesBooking)
+router.put("/confirmRideBooking", userValidateToken, confirmRideBooking);
 router.get("/getRideBookingById/:id", getRideBookingById); 
 router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);

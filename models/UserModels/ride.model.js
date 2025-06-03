@@ -67,14 +67,21 @@ const rentalRideSchema = new mongoose.Schema(
     },
     pickupLocation: {
       type: String,
+      required: true,
     },
     dropLocation: {
-      type: mongoose.Schema.Types.Mixed,
+      type: String,
+    },
+    enterStop:{
+      type: String,
+    },
+    enterAnotherStop:{
+      type: String,
     },
     rideStatus: {
       type: String,
-      enum: ["pending", "accepted", "started", "completed", "cancelled"],
-      default: "pending",
+      enum: ["Pending", "Ongoing", "Completed", "Cancelled"],
+      default: "Pending",
     },
     paymentStatus: {
       type: String,
@@ -91,20 +98,27 @@ const rentalRideSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      
+    },
+    cabDetails:{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Cab",
+      // required: true,
     },
     distance: {
       type: String,
-      get: (v) => `${Math.round(v)} Km`,
     },
     duration: {
       type: String,
     },
     fareEstimate: {
-      auto: Number,
-      car: Number,
-      bike: Number,
+      type: mongoose.Schema.Types.Mixed,
+      required: true,
     },
+    coupnCode:{
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"ReferEarn"
+    }
   },
   { timestamps: true }
 );
