@@ -12,6 +12,15 @@ const createReferEarn = async (req, res) => {
           message: "Fields 'couponCode', 'discount', and 'policy' are required.",
         });
       }
+
+
+      const existingReferAndEarn = await ReferEarnModel.findOne({couponCode})
+      if(existingReferAndEarn){
+        return res.status(400).json({
+          success:false,
+          message:"Refer and earn already exists"
+        })
+      }
   
       // Efficiently extract image path (if file is uploaded)
       const image = req.file?.path ?? null;
@@ -41,9 +50,9 @@ const createReferEarn = async (req, res) => {
   };
   
 //✅ Get ReferEarn
-const getAllReferEarn = async (req, res) => {
+const getReferAndEarn = async (req, res) => {
   try {
-    const referEarn = await ReferEarnModel.find();
+    const referEarn = await ReferEarnModel.findOne();
    return res.status(200).json({
         success:true,
         message:"Refer and Earn fetched successfully",
@@ -60,31 +69,7 @@ const getAllReferEarn = async (req, res) => {
 };
 
 
-//✅ Get ReferEarnById
-const getReferEarnById = async(req, res) =>{
-    try {
-       
-        const referEarn = await ReferEarnModel.findById(req.params.id)
-        if(!referEarn){
-            return res.status(400).json({
-                success:false,
-                message:"Refer and earn not found"
-            })
-        }
-        return res.status(200).json({
-            success:true,
-            message:"Refer and earn fetched successfully",
-            referEarn,
-        })
-    } catch (error) {
-        console.log(error)
-        return res.status(500).json({
-            success:false,
-            message:"Failted to fetch Refer and Earn by Id",
-          
-        })
-    }
-}
+
 
 //✅ Update ReferEarn
 const updateReferEarn = async (req, res) => {
@@ -141,7 +126,6 @@ const updateReferEarn = async (req, res) => {
 
 module.exports = {
     createReferEarn,
-    getAllReferEarn,
-    getReferEarnById ,
+    getReferAndEarn,
     updateReferEarn
 }

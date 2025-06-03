@@ -14,7 +14,7 @@ function convertSecondsToDurationText(seconds) {
     return `${hrs} hr${hrs > 1 ? "s" : ""} ${mins > 0 ? mins + " mins" : ""}`.trim();
   }
 }
-//✅ Normal Plan Ride
+//✅ NormalOneWay Ride
 const normalOneWayRideBooking = async (req, res) => {
   try {
     const {
@@ -171,7 +171,7 @@ const normalOneWayRideBooking = async (req, res) => {
 
 
 
-//✅ Book Ride
+//✅ Book Ride for Rental and OutStation
 const rentalOutStationRideBooking = async (req, res) => {
   try {
     const {
