@@ -26,7 +26,7 @@ const addCab = async (req, res) => {
       rateType,
       serviceType,
     } = req.body;
- 
+
     // ✅ Validate required fields
     if (
       !vehicleType ||
@@ -44,7 +44,7 @@ const addCab = async (req, res) => {
         message: "All fields are required",
       });
     }
- 
+
     // ✅ Validate image
     const image = req.file?.path;
     if (!image) {
@@ -53,7 +53,7 @@ const addCab = async (req, res) => {
         message: "Image is required",
       });
     }
- 
+
     // ✅ Validate vehicle type
     const validTypes = Cab.schema.path("vehicleType").enumValues;
     if (!validTypes.includes(vehicleType)) {
@@ -62,7 +62,7 @@ const addCab = async (req, res) => {
         message: "Invalid vehicle type",
       });
     }
- 
+
     // ✅ Check if vehicle number already exists
     const existingCab = await Cab.findOne({
       vehicleNo: vehicleNo.toUpperCase(),
@@ -75,23 +75,23 @@ const addCab = async (req, res) => {
     }
     // ✅ Check if driver exists by name (case-insensitive match)
     // console.log("Entered driverName from req.body:", driverName); // Log what was entered
- 
+
     const driver = await Driver.findOne({
       driverName: { $regex: `^${driverName.trim()}$` },
     });
- 
+
     // console.log("Matched Driver from DB:", driver); // Log the driver document fetched from DB
- 
+
     if (!driver) {
       return res.status(400).json({
         success: false,
         message: "Driver not found by this name",
       });
     }
- 
+
     // ✅ Format the serviceType dynamically
     const formattedServiceType = formatServiceType(serviceType);
- 
+
     // ✅ Create the cab (store driverName as string from DB)
     const cab = await Cab.create({
       vehicleType,
@@ -105,7 +105,7 @@ const addCab = async (req, res) => {
       serviceType: formattedServiceType,
       image,
     });
- 
+
     // ✅ Format serviceType for response
     const cabObj = cab.toObject();
     const filterServiceType = {};
@@ -114,9 +114,9 @@ const addCab = async (req, res) => {
         filterServiceType[key] = true;
       }
     }
- 
+
     cab.serviceType = filterServiceType;
- 
+
     return res.status(201).json({
       success: true,
       message: "Cab added successfully",
@@ -402,6 +402,7 @@ const getRateTypeOptions = (req, res) => {
     });
   }
 };
+
 module.exports = {
   addCab,
   getAllCabs,

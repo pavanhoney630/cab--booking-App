@@ -73,55 +73,62 @@ const getReferAndEarn = async (req, res) => {
 
 //✅ Update ReferEarn
 const updateReferEarn = async (req, res) => {
-    try {
-      const { id } = req.params;
+  try {
+      // Input validation
       const { couponCode, discount, policy } = req.body;
-      const image = req.file?.path ?? null;
-  
-      let referEarn;
+      const image = req.file?.path;
+      
+      if (!couponCode && !req.admin?._id) {
+          return res.status(400).json({
+              success: false,
+              message: "Either admin ID or coupon code is required"
+          });
+      }
 
-      if (id) {
-        referEarn = await ReferEarnModel.findById(id);
-      } else if (couponCode) {
-        referEarn = await ReferEarnModel.findOne({ couponCode });
-      } else {
-        return res.status(400).json({
-          success: false,
-          message: "Either 'id' or 'couponCode' is required to identify the record",
-        });
-      }
-  
+      // Find the record
+      const query = req.admin?._id 
+          ? { _id: req.admin._id } 
+          : { couponCode };
+
+      const referEarn = await ReferEarnModel.findOne(query);
       if (!referEarn) {
-        return res.status(404).json({
-          success: false,
-          message: "Refer and Earn record not found",
-        });
+          return res.status(404).json({
+              success: false,
+              message: "Refer and Earn record not found"
+          });
       }
-  
-      // Update only provided fields
-      if (couponCode) referEarn.couponCode = couponCode;
-      if (discount) referEarn.discount = discount;
-      if (policy) referEarn.policy = policy;
-      if (image) referEarn.image = image;
-  
-      await referEarn.save();
-  
+
+      // Update fields if provided
+      const updates = {};
+      if (couponCode) updates.couponCode = couponCode;
+      if (discount !== undefined) updates.discount = discount;
+      if (policy) updates.policy = policy;
+      if (image) updates.image = image;
+
+      // Update and return the updated document
+      const updatedReferEarn = await ReferEarnModel.findByIdAndUpdate(
+          referEarn._id,
+          { $set: updates },
+          { new: true, runValidators: true }
+      );
+
       return res.status(200).json({
-        success: true,
-        message: "Refer and Earn updated successfully",
-        data: referEarn,
+          success: true,
+          message: "Refer and Earn updated successfully",
+          data: updatedReferEarn
       });
-  
-    } catch (error) {
+
+  } catch (error) {
       console.error("Update ReferEarn Error:", error);
-      return res.status(500).json({
-        success: false,
-        message: "Server error while updating Refer and Earn",
-        error: error.message,
+      const statusCode = error.name === 'ValidationError' ? 400 : 500;
+      return res.status(statusCode).json({
+          success: false,
+          message: error.name === 'ValidationError' 
+              ? error.message 
+              : "Failed to update Refer and Earn"
       });
-    }
-  };
-  
+  }
+};
   
 
 module.exports = {

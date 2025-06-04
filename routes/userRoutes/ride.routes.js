@@ -19,7 +19,7 @@ router.post("/bookRide", userValidateToken, normalOneWayRideBooking)
 router.post("/bookRentalOrOutstation", userValidateToken, rentalOutStationRideBooking);
 router.get("/getAvailableCabsWithFare", userValidateToken, getAvailableCabsWithFare);
 router.get("/getAllRideBooking", getAllRidesBooking)
-router.put("/confirmRideBooking", userValidateToken, confirmRideBooking);
+router.post("/confirmRideBooking", userValidateToken, confirmRideBooking);
 router.get("/getRideBookingById/:id", getRideBookingById); 
 router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);

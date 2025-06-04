@@ -26,6 +26,7 @@ const settingsRoutes = require("./routes/AdminRoutes/settings.routes");
 const driverRoutes = require("./routes/AdminRoutes/driver.routes");
 const referEarnRoutes = require("./routes/AdminRoutes/referEarn.routes");
 const cabRoutes = require("./routes/AdminRoutes/cab.routes");
+const offerRoutes = require("./routes/AdminRoutes/offer.routes");
 
 //Driver Import Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -44,6 +45,7 @@ app.use("/api/driver", driverRoutes);
 app.use("/api/referEarn", referEarnRoutes);
 app.use("/api", settingsRoutes);
 app.use("/api/cab", cabRoutes);
+app.use("/api/offer", offerRoutes);
 
 //Driver Use Routes
 app.use("/api/driverAuth", driverAuthRoutes);

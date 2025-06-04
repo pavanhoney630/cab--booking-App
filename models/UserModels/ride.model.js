@@ -72,7 +72,7 @@ const rentalRideSchema = new mongoose.Schema(
     dropLocation: {
       type: String,
     },
-    enterStop:{
+    enterFirstStop:{
       type: String,
     },
     enterAnotherStop:{
@@ -115,9 +115,13 @@ const rentalRideSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       required: true,
     },
-    coupnCode:{
+    couponCode:{
       type:mongoose.Schema.Types.ObjectId,
       ref:"ReferEarn"
+    },
+    cancelReason:{
+      type:String,
+      enum:['Plan Change', 'High Price', 'Others']
     }
   },
   { timestamps: true }
