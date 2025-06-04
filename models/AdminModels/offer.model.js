@@ -8,8 +8,7 @@ const OfferSchema = new mongoose.Schema({
     default: 'All'
   },
   discountPercent: {
-    type: Number,
-    min: 0,
+    type: String,
     required: function () {
       return !this.discountRate;
     }

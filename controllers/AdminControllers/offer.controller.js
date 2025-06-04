@@ -23,8 +23,8 @@ const createOffer = async (req, res) => {
 
     const newOffer = new Offer({
       userType,
-      discountPercent, // Keep it numeric
-      discountRate,
+      ...(discountPercent && { discountPercent: discountPercent.toString() }),
+      ...(discountRate && { discountRate: Number(discountRate) }),
       couponCode: couponCode.toUpperCase(),
       offerText,
     });
@@ -34,13 +34,12 @@ const createOffer = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Offer created successfully",
-      offer: newOffer.toJSON(), // includes virtuals like discountPercentWithSymbol
+      newOffer, 
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Internal server error",
-      error: error.message,
+      message: "Failed To Create Offer",
     });
   }
 };
