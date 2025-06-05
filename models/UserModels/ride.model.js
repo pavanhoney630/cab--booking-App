@@ -116,7 +116,7 @@ const rentalRideSchema = new mongoose.Schema(
       required: true,
     },
     couponCode:{
-      type:mongoose.Schema.Types.ObjectId,
+      type:String,
       ref:"ReferEarn"
     },
     cancelReason:{
