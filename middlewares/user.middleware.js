@@ -24,6 +24,10 @@ const userValidateToken = async (req, res, next) => {
             return res.status(401).json({ success: false, message: "Unauthorized: User not found" });
         }
         req.user = user;
+        req.auth = {
+            id: user._id,
+            type: "User"
+        }
         next();
     } catch (error) {
         console.error("Token error:", error);

@@ -1,7 +1,9 @@
 const express = require("express");
+const http = require("http");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const connectDB = require("./config/db");
+const { initializeSocket } = require("./utils/socket.io");
 
 // ✅ dotenv config
 dotenv.config();
@@ -13,7 +15,6 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
-
 
 // ✅ connect to database
 connectDB();
@@ -31,16 +32,19 @@ const offerRoutes = require("./routes/AdminRoutes/offer.routes");
 //Driver Import Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
 
-
-
 //User Import Routes
 const userRoutes = require("./routes/userRoutes/user.routes");
 const rideRoutes = require("./routes/userRoutes/ride.routes");
 const savePlacesRoutes = require("./routes/userRoutes/savePlaces.routes");
 const mapRoutes = require("./routes/userRoutes/map.routes");
 
+//Chat Import Routes
+const chatRoutes = require("./routes/userRoutes/userChat.routes");
+const driverChatRoutes = require("./routes/DriverRoutes/driverChat.routes");
+
+
 //Admin Use Routes
-app.use("/api/admin", adminRoutes)
+app.use("/api/admin", adminRoutes);
 app.use("/api/driver", driverRoutes);
 app.use("/api/referEarn", referEarnRoutes);
 app.use("/api", settingsRoutes);
@@ -56,8 +60,18 @@ app.use("/api/ride", rideRoutes);
 app.use("/api/savePlaces", savePlacesRoutes);
 app.use("/api/map", mapRoutes);
 
+//Chat Use Routes
+app.use("/api/userChat", chatRoutes);
+app.use("/api/driverChat", driverChatRoutes);
+
+// ✅ Create HTTP server
+const server = http.createServer(app);
+
+// ✅ Initialize Socket.IO
+initializeSocket(server);
+
 // ✅ server listening
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
+server.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 });
