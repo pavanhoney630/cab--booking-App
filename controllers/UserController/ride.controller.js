@@ -3,6 +3,11 @@ const { getFare } = require("../../services/map.services");
 const { getDistanceTime } = require("../../services/map.services");
 const Cab = require("../../models/AdminModels/cab.model");
 const offerModel = require("../../models/AdminModels/offer.model");
+const Razorpay = require("razorpay");
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID ||"rzp_live_D3D9CzhhPmwAZe" ,
+  key_secret: process.env.RAZORPAY_KEY_SECRET ||"gTPUidHTVpnljtGjLZHUcFV4" 
+});
 
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
@@ -12,9 +17,8 @@ function convertSecondsToDurationText(seconds) {
   } else {
     const hrs = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hrs} hr${hrs > 1 ? "s" : ""} ${
-      mins > 0 ? mins + " mins" : ""
-    }`.trim();
+    return `${hrs} hr${hrs > 1 ? "s" : ""} ${mins > 0 ? mins + " mins" : ""
+      }`.trim();
   }
 }
 
@@ -29,7 +33,7 @@ const oneWayRideBooking = async (req, res) => {
       dropLocation,
       enterFirstStop,
       enterAnotherStop,
-      rideType,
+
     } = req.body;
 
     const validPickups = ["Pickup Now", "Pickup Later"];
@@ -63,34 +67,26 @@ const oneWayRideBooking = async (req, res) => {
       }
     }
 
-    if (Array.isArray(dropLocation)) {
-      const invalidEntries = dropLocation.some(
-        (loc) => typeof loc !== "string"
-      );
-      if (invalidEntries) {
-        return res.status(400).json({
-          success: false,
-          message: "All dropLocation values must be strings",
-        });
-      }
-    } else if (typeof dropLocation !== "string") {
+    // Validate dropLocation
+    const dropPoints = Array.isArray(dropLocation)
+      ? dropLocation
+      : [dropLocation];
+    if (!dropPoints.every((loc) => typeof loc === "string")) {
       return res.status(400).json({
         success: false,
-        message: "dropLocation must be a string or an array of strings",
+        message: "dropLocation must be a string or array of strings",
       });
     }
 
-    // Calculate distance and duration
+    // Calculate total distance/duration
     let totalDistanceMeters = 0;
     let totalDurationSeconds = 0;
-    const points = Array.isArray(dropLocation)
-      ? [pickupLocation, ...dropLocation]
-      : [pickupLocation, dropLocation];
+    const waypoints = [pickupLocation, ...dropPoints];
 
-    for (let i = 0; i < points.length - 1; i++) {
+    for (let i = 0; i < waypoints.length - 1; i++) {
       const { distance, duration } = await getDistanceTime(
-        points[i],
-        points[i + 1]
+        waypoints[i],
+        waypoints[i + 1]
       );
       totalDistanceMeters += distance.value;
       totalDurationSeconds += duration.value;
@@ -102,14 +98,38 @@ const oneWayRideBooking = async (req, res) => {
     const calculatedDuration =
       convertSecondsToDurationText(totalDurationSeconds);
 
-    // Find all non-deleted cabs
-    const cabs = await Cab.find({ isDeleted: false });
+    // Validate intermediate stops
+    const validateIntermediateStop = async (stop) => {
+      const fromPickup = await getDistanceTime(pickupLocation, stop);
+      const toDrop = await getDistanceTime(stop, dropLocation);
+      const direct = await getDistanceTime(pickupLocation, dropLocation);
 
-    if (!cabs || cabs.length === 0) {
-      return res.status(404).json({ success: false, message: "No cabs found" });
+      const totalWithStop = fromPickup.distance.value + toDrop.distance.value;
+      const allowedMargin = 1.5; // 150%
+
+      if (totalWithStop > direct.distance.value * allowedMargin) {
+        throw new Error(
+          `${stop} must be between pickupLocation and dropLocation`
+        )
+      }
+    };
+
+    try {
+      if (enterFirstStop) await validateIntermediateStop(enterFirstStop);
+      if (enterAnotherStop) await validateIntermediateStop(enterAnotherStop);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
     }
 
-    // Generate fare estimates and cab options
+    // Get all active cabs
+    const cabs = await Cab.find({ isDeleted: false });
+    if (!cabs || cabs.length === 0) {
+      return res
+        .status(404)
+        .json({ success: false, message: "No cabs available" });
+    }
+
+    // Generate cab options with fare
     const fareEstimate = {};
     const cabOptions = [];
 
@@ -119,7 +139,7 @@ const oneWayRideBooking = async (req, res) => {
         totalDurationSeconds,
         cab.vehicleType
       );
-      fareEstimate[cab.vehicleType.toLowerCase()] = fare;
+      fareEstimate[cab.vehicleType] = fare;
 
       cabOptions.push({
         _id: cab._id,
@@ -131,34 +151,8 @@ const oneWayRideBooking = async (req, res) => {
       });
     }
 
-    // For now, pick the first cab (you can allow users to choose later)
-    const selectedCab = cabs[0];
-
-    // Validate intermediate stops
-    const validateIntermediateStop = async (stop) => {
-      const fromPickup = await getDistanceTime(pickupLocation, stop);
-      const toDrop = await getDistanceTime(stop, dropLocation);
-      const direct = await getDistanceTime(pickupLocation, dropLocation);
-      const totalWithStop = fromPickup.distance.value + toDrop.distance.value;
-      const marginPercentage = 0.5;
-
-      if (totalWithStop > direct.distance.value * (1 + marginPercentage)) {
-        throw new Error(
-          `${stop} must be between pickupLocation and dropLocation.`
-        );
-      }
-    };
-
-    try {
-      if (enterFirstStop) await validateIntermediateStop(enterFirstStop);
-      if (enterAnotherStop) await validateIntermediateStop(enterAnotherStop);
-    } catch (validationError) {
-      return res
-        .status(400)
-        .json({ success: false, message: validationError.message });
-    }
-
-    const newNormalRide = new Ride({
+    // Do NOT select a cab now — let user select later
+    const rideData = new Ride({
       rideType: "One Way",
       pickups,
       pickupLater: pickups === "Pickup Later" ? pickupLater : undefined,
@@ -166,42 +160,44 @@ const oneWayRideBooking = async (req, res) => {
       user: req.user._id,
       pickupLocation,
       dropLocation,
-      ...(enterFirstStop ? { enterFirstStop } : {}),
-      ...(enterAnotherStop ? { enterAnotherStop } : {}),
+      ...(enterFirstStop && { enterFirstStop }),
+      ...(enterAnotherStop && { enterAnotherStop }),
       fareEstimate,
-      cabDetails: selectedCab._id, // ✅ Correctly stored
-      distance: calculatedDistance, // ✅ Save distance
+      distance: calculatedDistance,
       duration: calculatedDuration,
+      cabOptions
     });
 
-    await newNormalRide.save();
+    await rideData.save();
 
     return res.status(201).json({
       success: true,
-      message: "One Way Ride booked successfully",
+      message: "One way ride created successfully",
       ride: {
-        _id: newNormalRide._id,
+        _id: rideData._id,
         rideType: "One Way",
         pickups,
         userFor,
         pickupLocation,
         dropLocation,
-        ...(enterFirstStop ? { enterFirstStop } : {}),
-        ...(enterAnotherStop ? { enterAnotherStop } : {}),
-        rideStatus: newNormalRide.rideStatus,
-        paymentStatus: newNormalRide.paymentStatus,
-        user: req.user._id,
+        ...(enterFirstStop && { enterFirstStop }),
+        ...(enterAnotherStop && { enterAnotherStop }),
         fareEstimate,
-        cabDetails: selectedCab, // full details for frontend
+        rideStatus: rideData.rideStatus,
+        paymentStatus: rideData.paymentStatus,
+        cabOptions,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
-        createdAt: newNormalRide.createdAt,
-        updatedAt: newNormalRide.updatedAt,
+        createdAt: rideData.createdAt,
       },
     });
   } catch (error) {
-    console.error("Ride Booking Error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    console.error("One Way Booking Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error while booking ride",
+      error: error.message,
+    });
   }
 };
 
@@ -221,13 +217,7 @@ const rentalOutStationRideBooking = async (req, res) => {
     const validRideTypes = ["Rental", "OutStation"];
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
-    const validRelationships = [
-      "Friend",
-      "Relative",
-      "Mother",
-      "Father",
-      "Sibling",
-    ];
+    const validRelationships = ["Friend", "Relative", "Mother", "Father", "Sibling"];
     const validPackages = [
       "1hr/10km",
       "1hr/20km",
@@ -237,49 +227,32 @@ const rentalOutStationRideBooking = async (req, res) => {
       "1hr/60km",
     ];
 
-    if (
-      !rideType ||
-      !pickupLocation ||
-      !pickups ||
-      !selectedPackage ||
-      !userFor
-    ) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Missing required fields" });
+    // Validate required fields
+    if (!rideType || !pickupLocation || !pickups || !selectedPackage || !userFor) {
+      return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
     if (!validRideTypes.includes(rideType)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid rideType" });
+      return res.status(400).json({ success: false, message: "Invalid rideType" });
     }
 
     if (!validPickups.includes(pickups)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid pickups value" });
+      return res.status(400).json({ success: false, message: "Invalid pickups value" });
     }
 
     if (!validPackages.includes(selectedPackage)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid selectedPackage" });
+      return res.status(400).json({ success: false, message: "Invalid selectedPackage" });
     }
 
     if (!validUserFor.includes(userFor)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid userFor value" });
+      return res.status(400).json({ success: false, message: "Invalid userFor value" });
     }
 
-    if (userFor === "For Me") {
-      if (forOthers) {
-        return res.status(400).json({
-          success: false,
-          message: "forOthers is not required when userFor is 'For Me'",
-        });
-      }
+    if (userFor === "For Me" && forOthers) {
+      return res.status(400).json({
+        success: false,
+        message: "forOthers is not required when userFor is 'For Me'",
+      });
     }
 
     if (userFor === "For Others") {
@@ -307,8 +280,7 @@ const rentalOutStationRideBooking = async (req, res) => {
       if (!pickupLater?.pickupDate || !pickupLater?.pickupTime) {
         return res.status(400).json({
           success: false,
-          message:
-            "pickupLater.pickupDate and pickupLater.pickupTime are required",
+          message: "pickupLater.pickupDate and pickupLater.pickupTime are required",
         });
       }
     }
@@ -321,38 +293,35 @@ const rentalOutStationRideBooking = async (req, res) => {
     const calculatedDistance = kms;
     const calculatedDuration = `${hours} hour${hours !== 1 ? "s" : ""}`;
 
-    // Get available cabs
+    // Fetch available cabs
     const cabs = await Cab.find({ isDeleted: false });
     if (!cabs || cabs.length === 0) {
       return res.status(404).json({ success: false, message: "No cabs found" });
     }
 
-    // Calculate fare for each cab
+    // Calculate fares and build cabOptions
     const fareEstimate = {};
-    const cabDetails = [];
+    const cabOptions = [];
 
     for (const cab of cabs) {
       const distanceMeters = kms * 1000;
       const durationSeconds = hours * 3600;
 
-      const fare = await getFare(
-        distanceMeters,
-        durationSeconds,
-        cab.vehicleType
-      );
+      const fare = await getFare(distanceMeters, durationSeconds, cab.vehicleType);
 
       fareEstimate[cab.vehicleType.toLowerCase()] = fare;
 
-      cabDetails.push({
+      cabOptions.push({
         _id: cab._id,
         image: cab.image,
         vehicleType: cab.vehicleType,
-        price: `₹${fare}`,
-        distance: `${calculatedDistance} km`,
+        price: ` ₹${fare}`,
+        distance: ` ${calculatedDistance} km`,
         duration: calculatedDuration,
       });
     }
-    const selectedCab = cabs[0];
+
+    // Save new ride
     const newRide = new Ride({
       rideType,
       pickups,
@@ -365,14 +334,15 @@ const rentalOutStationRideBooking = async (req, res) => {
       distance: `${calculatedDistance} km`,
       duration: calculatedDuration,
       fareEstimate,
-      cabDetails: selectedCab._id,
+      cabOptions,
     });
 
     await newRide.save();
 
+    // Respond with ride details
     return res.status(201).json({
       success: true,
-      message: `${rideType} Ride created successfully`,
+      message: ` ${rideType} Ride created successfully`,
       ride: {
         _id: newRide._id,
         pickups,
@@ -385,7 +355,7 @@ const rentalOutStationRideBooking = async (req, res) => {
         duration: calculatedDuration,
         rideStatus: newRide.rideStatus,
         fareEstimate,
-        cabDetails: selectedCab,
+        cabOptions,
         createdAt: newRide.createdAt,
         updatedAt: newRide.updatedAt,
       },
@@ -404,82 +374,74 @@ const rentalOutStationRideBooking = async (req, res) => {
 const getAvailableCabsWithFare = async (req, res) => {
   try {
     const userId = req.user._id;
+
     const rides = await Ride.find({ user: userId })
-      .populate("cabDetails", "_id image vehicleType")
-      .select("cabDetails fareEstimate rideStatus distance duration");
+      .select("fareEstimate rideStatus distance duration");
 
-    const formattedRides = rides.map((ride) => {
-      const cabInfo = ride.cabDetails
-        ? {
-            _id: ride.cabDetails._id,
-            image: ride.cabDetails.image,
-            vehicleType: ride.cabDetails.vehicleType,
-          }
-        : null;
+    const formattedRides = await Promise.all(
+      rides.map(async (ride) => {
+        // 1. Get available vehicle types from fareEstimate
+        const vehicleTypes = Object.keys(ride.fareEstimate || {}).filter(
+          (key) =>
+            ["Sedan", "SUV", "Hatchback", "Auto", "Bike", "Luxury", "Electric", "Taxi", "MPV"].includes(key)
+        );
 
-      // Format distance
-      let formattedDistance = "0 Km";
-      if (ride.distance !== undefined && ride.distance !== null) {
-        if (typeof ride.distance === "number") {
-          formattedDistance = `${ride.distance} Km`;
-        } else if (typeof ride.distance === "string") {
-          const match = ride.distance.match(/(\d+(\.\d+)?)/);
-          if (match) {
-            formattedDistance = `${match[1]} Km`;
+        // 2. Find all cabs matching those vehicleTypes and not deleted
+        const cabs = await Cab.find({
+          vehicleType: { $in: vehicleTypes },
+          isDeleted: false
+        }).select("_id image vehicleType price").lean();
+
+        // 3. Format distance
+        let formattedDistance = "0 Km";
+        if (ride.distance !== undefined && ride.distance !== null) {
+          if (typeof ride.distance === "number") {
+            formattedDistance = `${ride.distance} Km`;
+          } else if (typeof ride.distance === "string") {
+            const match = ride.distance.match(/(\d+(\.\d+)?)/);
+            if (match) {
+              formattedDistance = `${match[1]} Km`;
+            }
           }
         }
-      }
 
-      // Format duration
-      let formattedDuration = "0 hour";
-      if (ride.duration) {
-        if (typeof ride.duration === "string") {
-          formattedDuration = ride.duration.trim();
-          if (!/(hour|minute|hr|min)/i.test(formattedDuration)) {
-            formattedDuration += " hour";
+        // 4. Format duration
+        let formattedDuration = "0 hour";
+        if (ride.duration) {
+          if (typeof ride.duration === "string") {
+            formattedDuration = ride.duration.trim();
+            if (!/(hour|minute|hr|min)/i.test(formattedDuration)) {
+              formattedDuration += " hour";
+            }
+          } else if (typeof ride.duration === "number") {
+            formattedDuration =
+              ride.duration === 1 ? "1 hour" : `${ride.duration} hours`;
           }
-        } else if (typeof ride.duration === "number") {
-          formattedDuration =
-            ride.duration === 1 ? "1 hour" : `${ride.duration} hours`;
         }
-      }
 
-      return {
-        rideId: ride._id,
-        cab: cabInfo,
-        distance: formattedDistance,
-        duration: formattedDuration,
-        //used Immediately Invoked Function Expression (IIFE) for price
-        price: (() => {
-          const price = {};
-          if (ride.fareEstimate) {
-            Object.keys(ride.fareEstimate).forEach((key) => {
-              if (
-                key === "sedan" ||
-                key === "hatchback" ||
-                key === "SUV" ||
-                key === "auto" ||
-                key === "bike" ||
-                key === "luxury" ||
-                key === "electric" ||
-                key === "taxi" ||
-                key === "mpv"
-              ) {
-                price[key] = ride.fareEstimate[key];
-              }
-            });
-          }
-          return price;
-        })(),
-        rideStatus: "Pending",
-      };
-    });
+        return {
+          rideId: ride._id,
+          cab: cabs, // Now an array of all matching cab types
+          distance: formattedDistance,
+          duration: formattedDuration,
+          // price: (() => {
+          //   const price = {};
+          //   vehicleTypes.forEach((key) => {
+          //     price[key] = ride.fareEstimate[key];
+          //   });
+          //   return price;
+          // })(),
+          rideStatus: "Pending",
+        };
+      })
+    );
 
     return res.status(200).json({
       success: true,
       message: "Available cabs with fare fetched successfully",
       rides: formattedRides,
     });
+
   } catch (error) {
     console.error("Get Available Cabs Error:", error);
     return res.status(500).json({
@@ -489,6 +451,7 @@ const getAvailableCabsWithFare = async (req, res) => {
     });
   }
 };
+
 
 //✅ Confirm Ride Booking
 const confirmRideBooking = async (req, res) => {
@@ -526,9 +489,9 @@ const confirmRideBooking = async (req, res) => {
         });
       }
       ride.cabDetails = cab._id;
-      selectedVehicleType = vehicleType.toLowerCase();
+      selectedVehicleType = vehicleType;
     } else if (ride.cabDetails) {
-      selectedVehicleType = ride.cabDetails.vehicleType.toLowerCase();
+      selectedVehicleType = ride.cabDetails.vehicleType;
     } else {
       return res.status(400).json({
         success: false,
@@ -694,8 +657,8 @@ const getAllRidesBooking = async (req, res) => {
           sortOrder === "asc"
             ? { createdAt: 1 }
             : sortOrder === "desc"
-            ? { createdAt: -1 }
-            : {}
+              ? { createdAt: -1 }
+              : {}
         )
         .skip((page - 1) * limit)
         .limit(limit),
@@ -805,6 +768,164 @@ const getValidPackages = (req, res) => {
   res.status(200).json({ success: true, options });
 };
 
+const confirmAdvancePayment = async (req, res) => {
+  try {
+    const { rideId, paymentMethod } = req.body;
+ 
+    // Validate input
+    if (!rideId || !paymentMethod) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID and payment method are required",
+      });
+    }
+ 
+    // Validate payment method
+    if (!["cash", "online"].includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment method. Must be either 'cash' or 'online'",
+      });
+    }
+ 
+    // Fetch the ride with populated details
+    const ride = await Ride.findById(rideId)
+      .populate("cabDetails")
+      .populate("user");
+ 
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
+    }
+ 
+    // Check ride status
+    if (["Completed", "Cancelled"].includes(ride.rideStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot process payment for completed or cancelled rides",
+      });
+    }
+ 
+    // Check payment status
+    if (ride.paymentStatus === "advance pay" || ride.paymentStatus === "paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Advance payment already processed for this ride",
+      });
+    }
+ 
+    // Validate fare estimate
+    if (!ride.fareEstimate?.totalAmountAfterDiscount) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride fare information is incomplete",
+      });
+    }
+ 
+    // Calculate amounts
+    const totalAmount = ride.fareEstimate?.totalAmountAfterDiscount;
+    const advanceAmount = ride.fareEstimate?.advanceAmount;
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+ 
+    // Generate OTP (4 digits)
+    const otp = Math.floor(1000 + Math.random() * 9000);
+ 
+    // Handle online payment
+    if (paymentMethod === "online") {
+      const paymentLink = await razorpay.paymentLink.create({
+        amount: advanceAmount * 100,
+        currency: "INR",
+        accept_partial: false,
+        description: `Advance payment for ride #${ride._id
+          .toString()
+          .slice(-6)}`,
+        customer: {
+          name: ride.user.fullName || "Customer",
+          contact: ride.user.phoneNumber?.toString() || "",
+          email: ride.user.email || "",
+        },
+ 
+        notes: {
+          rideId: ride._id.toString(),
+          vehicleType: ride.cabDetails?.vehicleType || "Not specified",
+          pickupLocation: ride.pickupLocation,
+          otp: otp.toString(),
+        },
+        // callback_url: `${process.env.BASE_URL}/api/rides/payment/verify`,
+        callback_method: "get",
+        options: {
+          checkout: {
+            name: "Ride Booking",
+            description: `Advance payment for your ride (₹${advanceAmount})`,
+            prefill: {
+              contact: ride.user.phoneNumber?.toString() || "",
+              email: ride.user.email || "",
+            },
+            theme: {
+              color: "#3399cc",
+            },
+            config: {
+              display: {
+                blocks: {
+                  banks: {
+                    name: "Pay using UPI",
+                    instruments: [
+                      {
+                        method: "upi",
+                      },
+                    ],
+                  },
+                },
+                sequence: ["block.banks"],
+              },
+            },
+          },
+        },
+      });
+ 
+      // Update ride details
+      ride.paymentStatus = "advance pay";
+      ride.rideStatus = "Ongoing";
+      ride.paymentMethod = paymentMethod;
+      ride.otp = otp;
+      ride.paymentLinkId = paymentLink.id;
+      ride.paymentLinkStatus = "created";
+      ride.fareEstimate = {
+        ...ride.fareEstimate,
+        advanceAmount,
+        pendingAmount,
+      };
+ 
+      await ride.save();
+ 
+      return res.status(200).json({
+        success: true,
+        message: "Payment link created successfully",
+        data: {
+          paymentUrl: paymentLink.short_url,
+          rideId: ride._id,
+          otp,
+          advanceAmount,
+          pendingAmount,
+          totalAmount,
+          paymentMethod,
+          rideStatus: ride.rideStatus,
+          paymentStatus: ride.paymentStatus,
+        },
+      });
+    }
+  } catch (error) {
+    console.error("Advance payment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   oneWayRideBooking,
   rentalOutStationRideBooking,
@@ -817,4 +938,5 @@ module.exports = {
   getPickupOptions,
   getRelationshipOptions,
   getValidPackages,
+  confirmAdvancePayment,
 };

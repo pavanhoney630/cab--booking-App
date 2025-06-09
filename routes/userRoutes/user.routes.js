@@ -8,6 +8,8 @@ const {
   updateProfile,
   logout,
   getAllGenders,
+  getAllUser,
+  getUserById,
 } = require("../../controllers/UserController/user.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
 const{ upload} = require("../../config/cloudinary");
@@ -29,6 +31,9 @@ router.put(
     updateProfile
 );
 router.post("/logout",userValidateToken, logout);
+
+router.get("/getAllUser", getAllUser);
+router.get("/getUserById/:id", getUserById);
 
 
 module.exports = router;

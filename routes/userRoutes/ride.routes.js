@@ -11,6 +11,7 @@ const {
   getValidPackages,
   getAvailableCabsWithFare,
   confirmRideBooking,
+  confirmAdvancePayment,
 } = require("../../controllers/UserController/ride.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
  
@@ -20,6 +21,7 @@ router.post("/bookRentalOrOutstation", userValidateToken, rentalOutStationRideBo
 router.get("/getAvailableCabsWithFare", userValidateToken, getAvailableCabsWithFare);
 router.get("/getAllRideBooking", getAllRidesBooking)
 router.post("/confirmRideBooking/:rideId", userValidateToken, confirmRideBooking);
+router.post("/confirmAdvancePayment/:rideId", userValidateToken, confirmAdvancePayment);
 router.get("/getRideBookingById/:id", getRideBookingById); 
 router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);
