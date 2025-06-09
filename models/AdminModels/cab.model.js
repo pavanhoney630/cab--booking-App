@@ -7,7 +7,7 @@ const cabSchema = new mongoose.Schema(
       enum: [
         "Auto",
         "Bike",
-        "Hatchback",
+        "HatchBack",
         "Sedan",
         "SUV",
         "MPV",

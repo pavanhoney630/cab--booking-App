@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const DriverModel = require("../../models/DriverModels/driverauth.model");
-
+const CabModel = require("../../models/AdminModels/cab.model");
 
 
 //✅ Signup
@@ -190,12 +190,19 @@ const getDriverProfile = async (req, res) => {
       return res.status(400).json({ message: "Driver ID is required" });
     }
 
-    const driver = await DriverModel.findById(driverId).select("-otp -otpExpiresAt")
+    const driver = await DriverModel.findById(driverId).select("-otp -otpExpiresAt").lean()
 
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });
     }
 
+    if (driver.DOB) {
+      const d = new Date(driver.DOB);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      driver.DOB = `${day}-${month}-${year}`;
+    }
     res.status(200).json({
       message: "Driver profile fetched successfully",
       data: driver,
@@ -261,34 +268,53 @@ const updateDriverProfile = async (req, res) => {
 
     // ✅ Direct field validations
     if (updates.DOB) {
-      const dob = new Date(updates.DOB);
+      const [day, month, year] = updates.DOB.split('-');
+      const dob = new Date(`${year}-${month}-${day}`);
       const age = new Date().getFullYear() - dob.getFullYear();
       if (isNaN(dob.getTime()) || age < 18) {
-        return res.status(400).json({ success: false, message: "DOB must be a valid date and user must be at least 18 years old" });
+        return res.status(400).json({
+          success: false,
+          message: "DOB must be in DD-MM-YYYY format and user must be at least 18 years old"
+        });
       }
+      updates.DOB = dob;
     }
 
+    // ✅ Field Validation of Vehicle Type
+    if (updates.vehicleType) {
+      const cabSchemaPaths = CabModel.schema.paths;
+      const allowedVehicleTypes = cabSchemaPaths.vehicleType.enumValues;
+
+      if (!allowedVehicleTypes.includes(updates.vehicleType)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid vehicleType. Allowed types: ${allowedVehicleTypes.join(', ')}`
+        });
+      }
+    }
+    // ✅ Field Validation of Registration Number
     if (updates.registrationNo && !/^[A-Z]{2}\d{2}[A-Z]{2}\d{4}$/.test(updates.registrationNo)) {
       return res.status(400).json({ success: false, message: "Invalid registration number format. Example: MH12AB1234" });
     }
 
-   // Update this line in updateDriverProfile function
-if (updates.drivingLicenseNo && !/^[A-Z]{2}\d{2}\s\d{11,13}$/.test(updates.drivingLicenseNo)) {
-  return res.status(400).json({ 
-    success: false, 
-    message: "Invalid driving license number. Example: MH12 12345678901" 
-  });
-}
-
+    // ✅ Field Validation of Driving License Number
+    if (updates.drivingLicenseNo && !/^[A-Z]{2}\d{2}\s\d{11,13}$/.test(updates.drivingLicenseNo)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid driving license number. Example: MH12 12345678901"
+      });
+    }
+    //✅ Field Validation of Aadhar Number
     if (updates.aadharNumber && !/^\d{12}$/.test(updates.aadharNumber)) {
       return res.status(400).json({ success: false, message: "Invalid Aadhar number. Must be a 12-digit number." });
     }
 
+    //✅ Field Validation of UPI ID
     if (updates.upiId && !/^[\w.-]+@[\w]{3,}$/.test(updates.upiId)) {
       return res.status(400).json({ success: false, message: "Invalid UPI ID format. Example: name@upi or abc@oksbi" });
     }
 
-    // File uploads
+    //✅ File Uploads
     if (req.files) {
       const fileFields = ['vehicleImage', 'aadharCardImage', 'licenceCardImage', 'registrationImage'];
       fileFields.forEach(field => {
@@ -322,6 +348,10 @@ if (updates.drivingLicenseNo && !/^[A-Z]{2}\d{2}\s\d{11,13}$/.test(updates.drivi
       });
     }
 
+    if (updatedDriver.DOB) {
+      const d = new Date(updatedDriver.DOB);
+      updatedDriver.DOB = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+    }
     return res.status(200).json({
       success: true,
       message: "Driver profile updated successfully",

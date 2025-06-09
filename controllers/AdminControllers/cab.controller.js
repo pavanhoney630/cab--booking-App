@@ -369,7 +369,7 @@ const getVehicleTypeOptions = (req, res) => {
     const options = [
       "Auto",
       "Bike",
-      "Hatchback",
+      "HatchBack",
       "Sedan",
       "SUV",
       "MPV",
@@ -389,19 +389,19 @@ const getVehicleTypeOptions = (req, res) => {
 };
 
 //✅DropDown Api For Rate Type
-const getRateTypeOptions = (req, res) => {
-  try {
-    const options = ["Per KM", "Per Hour"];
-    return res.status(200).json({ success: true, options });
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed To Get Rate Type Options",
-      error: error.message,
-    });
-  }
-};
+// const getRateTypeOptions = (req, res) => {
+//   try {
+//     const options = ["Per KM", "Per Hour"];
+//     return res.status(200).json({ success: true, options });
+//   } catch (error) {
+//     console.log(error);
+//     return res.status(500).json({
+//       success: false,
+//       message: "Failed To Get Rate Type Options",
+//       error: error.message,
+//     });
+//   }
+// };
 
 module.exports = {
   addCab,
@@ -410,5 +410,5 @@ module.exports = {
   updateCabById,
   deletCabById,
   getVehicleTypeOptions,
-  getRateTypeOptions,
+  // getRateTypeOptions,
 };
