@@ -23,12 +23,10 @@ router.put(
   "/updateDriverProfile",
   driverAuthToken,
   upload.fields([
-    { name: "image", maxCount: 1 },
+    { name: "vehicleImage", maxCount: 1 },
     { name: "aadharCardImage", maxCount: 1 },
-    { name: "panCardImage", maxCount: 1 },
     { name: "licenceCardImage", maxCount: 1 },
-    { name: "vehicleRCImage", maxCount: 1 },
-    { name: "otherDocuments", maxCount: 5 },
+    { name: "registrationImage", maxCount: 1 },
   ]),
   updateDriverProfile
 );

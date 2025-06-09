@@ -13,6 +13,53 @@ const DriverAuthSchema = new mongoose.Schema({
         type:String,
         required:true
     },
+    gender:{
+        type:String,
+        enum:["Male", "Female", "Others"],
+    },
+    DOB:{
+        type:Date,
+        default:""
+    },
+    vehicleType:{
+      type:String,
+      default:""
+    },
+    registrationNo:{
+      type:String,
+      unique:true,
+      default:""
+    },
+    registrationImage:{
+      type:String,
+
+      default:""
+    },
+    drivingLicenseNo:{
+      type:String,
+      unique:true,
+      default:""
+    },
+    licenceCardImage: { type: String, },
+
+    aadharNumber: { 
+      type: String, 
+      unique: true,
+      default:"" 
+    },
+    aadharCardImage:{
+      type:String,
+      default:""
+    },
+    upiId:{
+      type:String,
+      unique:true,
+      default:""
+    },
+    vehicleImage:{
+      type:String,
+      default:""
+    },
     otp: {
         type: Number,
       },
