@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const Driver = require("../models/AdminModels/driver.model");
+const DriverModel = require("../models/DriverModels/driverauth.model");
 
 const driverAuthToken = async (req, res, next) => {
   try {
@@ -14,7 +14,7 @@ const driverAuthToken = async (req, res, next) => {
         message: "Invalid Token",
       });
     }
-    const driver = await Driver.findById(decoded.id).select("-password");
+    const driver = await DriverModel.findById(decoded.id).select("-password");
     if (!driver) {
       return res.status(404).json({
         success: false,

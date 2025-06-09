@@ -83,10 +83,15 @@ const rentalRideSchema = new mongoose.Schema(
       enum: ["Pending", "Ongoing", "Completed", "Cancelled"],
       default: "Pending",
     },
+    paymentMethod:{
+      type:String,
+      enum:["Cash","Online"],
+      default:"Cash"
+    },
     paymentStatus: {
       type: String,
-      enum: ["unpaid", "paid", "failed", "refunded"],
-      default: "unpaid",
+      enum: ["Unpaid", "Advance Paid", "Paid", "Failed", "Refunded"],
+      default: "Unpaid",
     },
 
     selectedPackage: {
@@ -122,6 +127,10 @@ const rentalRideSchema = new mongoose.Schema(
     cancelReason:{
       type:String,
       enum:['Plan Change', 'High Price', 'Others']
+    },
+    OtherReason:{
+      type:String,
+      default:""
     }
   },
   { timestamps: true }

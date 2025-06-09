@@ -592,6 +592,25 @@ const confirmRideBooking = async (req, res) => {
 const cancleRideBooking = async (req, res) => {
   try {
     const { rideId } = req.params;
+    const{cancelReason} = req.body;
+
+    const validReasons = ['Plan Change', 'High Price', 'Others'];
+    if (!cancelReason || !validReasons.includes(cancelReason)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cancel reason is required and must be one of: ${validReasons.join(", ")}`,
+      });
+    }
+
+    if(cancelReason === "Others"){
+      const {OtherReason} = req.body;
+      if(!OtherReason){
+        return res.status(400).json({
+          success: false,
+          message: "Other reason is required",
+        });
+      }
+    }
     if (!rideId) {
       return res
         .status(400)
@@ -770,21 +789,27 @@ const getValidPackages = (req, res) => {
 
 const confirmAdvancePayment = async (req, res) => {
   try {
-    const { rideId, paymentMethod } = req.body;
+    const { rideId } = req.params;
+    const { paymentMethod } = req.body;
  
-    // Validate input
-    if (!rideId || !paymentMethod) {
+    if (!rideId) {
       return res.status(400).json({
         success: false,
-        message: "Ride ID and payment method are required",
+        message: "Ride ID is required",
+      });
+    }
+    if (!paymentMethod) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment method is required",
       });
     }
  
     // Validate payment method
-    if (!["cash", "online"].includes(paymentMethod)) {
+    if (!["Cash", "Online"].includes(paymentMethod)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid payment method. Must be either 'cash' or 'online'",
+        message: "Invalid payment method. Must be either 'Cash' or 'Online'",
       });
     }
  
@@ -809,7 +834,7 @@ const confirmAdvancePayment = async (req, res) => {
     }
  
     // Check payment status
-    if (ride.paymentStatus === "advance pay" || ride.paymentStatus === "paid") {
+    if (ride.paymentStatus === "Advance Paid" || ride.paymentStatus === "Paid") {
       return res.status(400).json({
         success: false,
         message: "Advance payment already processed for this ride",
@@ -833,7 +858,7 @@ const confirmAdvancePayment = async (req, res) => {
     const otp = Math.floor(1000 + Math.random() * 9000);
  
     // Handle online payment
-    if (paymentMethod === "online") {
+    if (paymentMethod === "Online") {
       const paymentLink = await razorpay.paymentLink.create({
         amount: advanceAmount * 100,
         currency: "INR",
@@ -886,7 +911,7 @@ const confirmAdvancePayment = async (req, res) => {
       });
  
       // Update ride details
-      ride.paymentStatus = "advance pay";
+      ride.paymentStatus = "Advance Paid";
       ride.rideStatus = "Ongoing";
       ride.paymentMethod = paymentMethod;
       ride.otp = otp;

@@ -36,6 +36,7 @@ const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
 const userRoutes = require("./routes/userRoutes/user.routes");
 const rideRoutes = require("./routes/userRoutes/ride.routes");
 const savePlacesRoutes = require("./routes/userRoutes/savePlaces.routes");
+const favouritePlaceRoutes = require("./routes/userRoutes/favouritePlace.routes");
 const mapRoutes = require("./routes/userRoutes/map.routes");
 
 //Chat Import Routes
@@ -58,6 +59,7 @@ app.use("/api/driverAuth", driverAuthRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/ride", rideRoutes);
 app.use("/api/savePlaces", savePlacesRoutes);
+app.use("/api/favouritePlace", favouritePlaceRoutes);
 app.use("/api/map", mapRoutes);
 
 //Chat Use Routes

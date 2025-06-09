@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const {
+  signupDriver,
   loginDriver,
   verifyOtpDriver,
   getDriverProfile,
@@ -13,6 +14,7 @@ const { driverAuthToken } = require("../../middlewares/driver.middleware");
 
 
 //✅ Driver Auth Routes
+router.post("/signup", signupDriver);
 router.post("/login", loginDriver);
 router.post("/verify-otp", verifyOtpDriver);
 router.get("/getDriverProfile", driverAuthToken, getDriverProfile);

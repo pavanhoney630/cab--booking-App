@@ -8,4 +8,5 @@ const { userValidateToken } = require("../../middlewares/user.middleware");
 router.post("/addPlaces", userValidateToken, addPlaces);
 router.get("/getAllSavedPlaces",userValidateToken, getAllSavedPlaces);
 
+
 module.exports = router;

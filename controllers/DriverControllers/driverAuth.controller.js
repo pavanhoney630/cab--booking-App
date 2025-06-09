@@ -1,40 +1,118 @@
 const jwt = require("jsonwebtoken");
-const Driver = require("../../models/AdminModels/driver.model");
+const DriverModel = require("../../models/DriverModels/driverauth.model");
  
  
+
+//Signup
+const signupDriver = async (req, res) => {
+  try {
+    const { fullName, mobileNo, email} = req.body;
+
+    // Validate required fields
+    const missingFields = [];
+    if (!fullName) missingFields.push("Full Name");
+    if (!mobileNo) missingFields.push("Mobile Number");
+    if (!email) missingFields.push("Email");
+
+
+    if (missingFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Missing required field(s): ${missingFields.join(", ")}`,
+      });
+    }
+
+    const isValidPhone = /^[6-9]\d{9}$/.test(mobileNo);
+    if (!isValidPhone) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid mobile number format." });
+    }
+
+    const existingUser = await DriverModel.exists({
+      mobileNo,
+      isVerified: true,
+    });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists with this mobile number",
+      });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
+
+    const notVerifiedUser = await DriverModel.findOne({
+      mobileNo,
+      isVerified: false,
+    });
+    if (notVerifiedUser) {
+      await DriverModel.findOneAndUpdate(
+        { mobileNo },
+        { otp, otpExpiresAt, fullName }
+      );
+    } else {
+      const newUser = new DriverModel({
+        fullName,
+        mobileNo,
+        email,
+        otp,
+        otpExpiresAt,
+      });
+      await newUser.save();
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "OTP sent successfully.",
+      isForRegistration: true,
+      data: { otp, mobileNo },
+    });
+  } catch (error) {
+    console.error("Register Error:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
  
 //✅ login
 const loginDriver = async (req, res) => {
   try {
     const { mobileNo } = req.body;
     if (!mobileNo)
-      return res.status(400).json({ message: "mobileNo number is required" });
- 
-    const isValidmobileNo = /^[6-9]\d{9}$/.test(mobileNo);
-    if (!isValidmobileNo) {
+      return res.status(400).json({ message: "Phone number is required" });
+
+    const isValidPhone = /^[6-9]\d{9}$/.test(mobileNo);
+    if (!isValidPhone) {
       return res
         .status(400)
         .json({ success: false, message: "Invalid mobile number format." });
     }
- 
-    // Check if driver exists
-    const driver = await Driver.findOne({ mobileNo });
- 
-    if (!driver) {
+
+    // Check if user exists
+    const user = await DriverModel.findOne({ mobileNo });
+
+    if (!user) {
       return res
         .status(404)
-        .json({ success: false, message: "mobileNo number not found" });
+        .json({ success: false, message: "User not found" });
     }
- 
- 
- 
+
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "User is not verified. Please complete OTP verification during registration.",
+      });
+    }
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
- 
-    driver.otp = otp;
-    driver.otpExpiresAt = otpExpiresAt;
-    await driver.save();
- 
+
+    user.otp = otp;
+    user.otpExpiresAt = otpExpiresAt;
+    await user.save();
+
     return res
       .status(200)
       .json({
@@ -57,7 +135,7 @@ const verifyOtpDriver = async (req, res) => {
         .status(400)
         .json({ message: "mobileNo number and OTP are required" });
  
-    const driver = await Driver.findOne({ mobileNo });
+    const driver = await DriverModel.findOne({ mobileNo });
  
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });
@@ -108,12 +186,11 @@ const verifyOtpDriver = async (req, res) => {
 const getDriverProfile = async (req, res) => {
   try {
     const driverId = req.driver; 
- 
     if (!driverId) {
       return res.status(400).json({ message: "Driver ID is required" });
     }
  
-    const driver = await Driver.findById(driverId).select("-otp -otpExpiresAt")
+    const driver = await DriverModel.findById(driverId).select("-otp -otpExpiresAt")
  
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });
@@ -140,7 +217,7 @@ const resendDriverOtp = async (req, res) => {
     if (!mobileNo)
       return res.status(400).json({ message: "Phone number is required" });
  
-    const driver = await Driver.findOne({ mobileNo });
+    const driver = await DriverModel.findOne({ mobileNo });
  
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });
@@ -280,6 +357,7 @@ const logout = async (req, res) => {
   }
 }; 
 module.exports = {
+  signupDriver,
   loginDriver,
   verifyOtpDriver,
   getDriverProfile,

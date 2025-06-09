@@ -39,16 +39,6 @@ const DriverSchema = new mongoose.Schema(
 
     guarantor1: { type: GuarantorSchema, required: true },
     guarantor2: { type: GuarantorSchema, required: true },
-    otp: {
-      type: Number,
-    },
-    otpExpiresAt: {
-      type: Date,
-    },
-    isVerified: {
-      type: Boolean,
-      default: false,
-    },
     isDeleted: {
       type: Boolean,
       default: false,
