@@ -54,7 +54,6 @@ const cabSchema = new mongoose.Schema(
     },
     rateType: {
       type: String,
-      enum: ["Per KM", "Per Hour"],
       required: [true, "Rate type is required"],
     },
     serviceType: {

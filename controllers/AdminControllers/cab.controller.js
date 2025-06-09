@@ -184,7 +184,7 @@ const getAllCabs = async (req, res) => {
       image: cab.image,
       vehicle: cab.vehicleType,
       driverName: cab.driverName,
-      rate: `₹${cab.price}/` + (cab.rateType === "Per KM" ? "Km" : "Hour"),
+      rate: `₹${cab.price} Rupees/` + (cab.rateType === "Per KM" ? "KM":"" ),
     }));
 
     const totalPages = Math.ceil(totalCabs / limit);
@@ -245,7 +245,7 @@ const getCabById = async (req, res) => {
         driverName: cab.driverName,
         address: cab.address,
         mobile: cab.mobile,
-        price: `₹${cab.price}/` + (cab.rateType === "Per KM" ? "Km" : "Hour"),
+        price: `₹${cab.price} Rupees/` + (cab.rateType === "Per KM" ? "KM" : ""),
         serviceType: filteredServiceType,
       },
     });
