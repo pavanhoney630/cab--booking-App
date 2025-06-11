@@ -27,7 +27,6 @@ const DriverAuthSchema = new mongoose.Schema({
   },
   registrationNo: {
     type: String,
-
     default: ""
   },
   registrationImage: {
