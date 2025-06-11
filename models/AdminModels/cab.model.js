@@ -47,15 +47,21 @@ const cabSchema = new mongoose.Schema(
       required: [true, "Mobile number is required"],
       match: [/^[0-9]{10}$/, "Mobile number must be 10 digits"],
     },
-    price: {
-      type: Number,
-      required: [true, "Price is required"],
-      min: [0, "Price cannot be negative"],
-    },
-    rateType: {
-      type: String,
-      required: [true, "Rate type is required"],
-    },
+    priceOptions: [
+      {
+        rateType: {
+          type: String,
+          enum: ["Per KM", "Per Hour"],
+          required: true,
+        },
+        price: {
+          type: Number,
+          required: true,
+          min: [0, "Price cannot be negative"],
+        }
+      }
+    ],
+    
     serviceType: {
       oneWay: {
         type: Boolean,

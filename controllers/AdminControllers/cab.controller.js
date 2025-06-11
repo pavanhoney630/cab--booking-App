@@ -1,21 +1,22 @@
 const Cab = require("../../models/AdminModels/cab.model");
-const Driver = require("../../models/AdminModels/driver.model");
+const AdminDriver = require("../../models/AdminModels/driver.model");
+const DriverModel = require("../../models/DriverModels/driverauth.model");
+const DefaultPrice = require("../../models/AdminModels/defaultPrice.model");
 const mongoose = require("mongoose");
 
 //✅ Format service type
-const formatServiceType = (input = {}) => {
-  const result = {};
-  if (input.oneWay === "true" || input.oneWay === true) result.oneWay = true;
-  if (input.rental === "true" || input.rental === true) result.rental = true;
-  if (input.outStation === "true" || input.outStation === true)
-    result.outStation = true;
-  return result;
+const formatServiceType = (input) => {
+  return {
+    oneWay: !!input?.oneWay,
+    rental: !!input?.rental,
+    outStation: !!input?.outStation,
+  };
 };
-
+ 
 //✅ Add Cab
 const addCab = async (req, res) => {
   try {
-    const {
+    let {
       vehicleType,
       tagLine,
       vehicleNo,
@@ -26,8 +27,8 @@ const addCab = async (req, res) => {
       rateType,
       serviceType,
     } = req.body;
-
-    // ✅ Validate required fields
+ 
+    // ✅ Validate required fields except price
     if (
       !vehicleType ||
       !tagLine ||
@@ -35,114 +36,217 @@ const addCab = async (req, res) => {
       !driverName ||
       !address ||
       !mobile ||
-      !price ||
       !rateType ||
       !serviceType
     ) {
       return res.status(400).json({
         success: false,
-        message: "All fields are required",
+        message: "All fields except price are required",
       });
     }
-
-    // ✅ Validate image
+ 
+    // ✅ Validate image (only for new cab creation)
     const image = req.file?.path;
-    if (!image) {
-      return res.status(400).json({
-        success: false,
-        message: "Image is required",
-      });
-    }
-
-    // ✅ Validate vehicle type
-    const validTypes = Cab.schema.path("vehicleType").enumValues;
-    if (!validTypes.includes(vehicleType)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid vehicle type",
-      });
-    }
-
-    // ✅ Check if vehicle number already exists
-    const existingCab = await Cab.findOne({
-      vehicleNo: vehicleNo.toUpperCase(),
-    });
+    
+    // ✅ Normalize vehicle number
+    vehicleNo = vehicleNo.toUpperCase();
+ 
+    // ✅ Check if vehicle already exists
+    const existingCab = await Cab.findOne({ vehicleNo });
+    
     if (existingCab) {
-      return res.status(400).json({
-        success: false,
-        message: "Vehicle number already exists",
-      });
-    }
-    // ✅ Check if driver exists by name (case-insensitive match)
-    // console.log("Entered driverName from req.body:", driverName); // Log what was entered
-
-    const driver = await Driver.findOne({
-      driverName: { $regex: `^${driverName.trim()}$` },
-    });
-
-    // console.log("Matched Driver from DB:", driver); // Log the driver document fetched from DB
-
-    if (!driver) {
-      return res.status(400).json({
-        success: false,
-        message: "Driver not found by this name",
-      });
-    }
-
-    // ✅ Format the serviceType dynamically
-    const formattedServiceType = formatServiceType(serviceType);
-
-    // ✅ Create the cab (store driverName as string from DB)
-    const cab = await Cab.create({
-      vehicleType,
-      tagLine,
-      vehicleNo: vehicleNo.toUpperCase(),
-      driverName: driver.driverName,
-      address,
-      mobile,
-      price,
-      rateType,
-      serviceType: formattedServiceType,
-      image,
-    });
-
-    // ✅ Format serviceType for response
-    const cabObj = cab.toObject();
-    const filterServiceType = {};
-    for (const key in cabObj.serviceType) {
-      if (cabObj.serviceType[key]) {
-        filterServiceType[key] = true;
+      // CASE: Existing cab - just add new price option
+      
+      // Check if price option already exists
+      const existingPriceOption = existingCab.priceOptions.find(
+        option => option.rateType === rateType
+      );
+ 
+      if (existingPriceOption) {
+        return res.status(400).json({
+          success: false,
+          message: `Price option for ${rateType} already exists for this cab`,
+        });
       }
+ 
+      // Handle price and default price logic
+      let finalPrice = price;
+      const existingDefault = await DefaultPrice.findOne({ 
+        vehicleType: existingCab.vehicleType, 
+        rateType 
+      });
+ 
+      if (!existingDefault) {
+        if (price === undefined || price === null) {
+          return res.status(400).json({
+            success: false,
+            message: "Price is required for new vehicleType and rateType combination",
+          });
+        }
+        await DefaultPrice.create({ vehicleType: existingCab.vehicleType, rateType, price });
+      } else {
+        if (price === undefined || price === null) {
+          finalPrice = existingDefault.price;
+        }
+      }
+ 
+      // Add the new price option
+      existingCab.priceOptions.push({
+        rateType,
+        price: finalPrice,
+      });
+ 
+      await existingCab.save();
+ 
+      return res.status(200).json({
+        success: true,
+        message: "New price option added to existing cab successfully",
+        cab: existingCab,
+      });
     }
-
-    cab.serviceType = filterServiceType;
-
-    return res.status(201).json({
-      success: true,
-      message: "Cab added successfully",
-      cab: {
-        _id: cab._id,
-        image: cab.image,
-        vehicleType: cab.vehicleType,
-        tagLine: cab.tagLine,
-        vehicleNo: cab.vehicleNo,
-        driverName: cab.driverName,
-        address: cab.address,
-        mobile: cab.mobile,
-        price: cab.price,
-        rateType: cab.rateType,
-        serviceType: cab.serviceType,
-      },
-    });
+    else {
+      // CASE: New cab creation (original functionality)
+      
+   
+      // ✅ Validate vehicle type
+      const validTypes = Cab.schema.path("vehicleType").enumValues;
+      if (!validTypes.includes(vehicleType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid vehicle type",
+        });
+      }
+ 
+      // ✅ First: try DriverAuth model
+      let driver = await DriverModel.findOne({
+        fullName: { $regex: `${driverName.trim()}$`, $options: "i" },
+        registrationNo: vehicleNo,
+      });
+ 
+      // ✅ Fallback: try AdminDriver model
+      if (!driver) {
+        const adminDriver = await AdminDriver.findOne({
+          driverName: { $regex: `${driverName.trim()}$`, $options: "i" },
+        });
+ 
+        if (!adminDriver) {
+          return res.status(400).json({
+            success: false,
+            message: "Driver not found: Check if name and vehicle number match records in either AdminDriver or DriverAuth",
+          });
+        }
+ 
+        driver = { driverName: adminDriver.driverName };
+      } else {
+        driver = { driverName: driver.fullName };
+      }
+ 
+      // ✅ Handle price and default price logic
+      let finalPrice = price;
+      const existingDefault = await DefaultPrice.findOne({ vehicleType, rateType });
+ 
+      if (!existingDefault) {
+        if (price === undefined || price === null) {
+          return res.status(400).json({
+            success: false,
+            message: "Price is required for new vehicleType and rateType combination",
+          });
+        }
+        await DefaultPrice.create({ vehicleType, rateType, price });
+      } else {
+        if (price === undefined || price === null) {
+          finalPrice = existingDefault.price;
+        }
+      }
+ 
+      // ✅ Create cab
+      const cab = await Cab.create({
+        vehicleType,
+        tagLine,
+        vehicleNo,
+        driverName: driver.driverName,
+        address,
+        mobile,
+        image,
+        priceOptions: [
+          {
+            rateType,
+            price: finalPrice,
+          },
+        ],
+        serviceType: formatServiceType,
+      });
+ 
+      return res.status(201).json({
+        success: true,
+        message: "Cab added successfully",
+        cab: {
+          _id: cab._id,
+          image: cab.image,
+          vehicleType: cab.vehicleType,
+          tagLine: cab.tagLine,
+          vehicleNo: cab.vehicleNo,
+          driverName: cab.driverName,
+          address: cab.address,
+          mobile: cab.mobile,
+          priceOptions: cab.priceOptions,
+          serviceType: cab.serviceType,
+        },
+      });
+    }
   } catch (error) {
-    console.log(error);
+    console.error("Error in addCab:", error);
     return res.status(500).json({
       success: false,
-      message: "Error adding cab",
+      message: "Error in cab operation",
       error: error.message,
     });
   }
 };
+
+
+//✅ Vehicle Type With Image
+const vehicleImages = {
+  Auto: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/istockphoto-1414019690-612x612_ae8spg.jpg",
+  Bike: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624125/raider-125-right-side-view-20_ei84nh.avif",
+  HatchBack: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/profile1744785602_qf98co.avif",
+  Sedan: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749542283/Cab_Booking/1749542281832-honda_civic_type_r_limited_edition_2020_4k_8k.jpg.jpg",
+  SUV: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/xuv700-exterior-right-front-three-quarter-4_excwo0.avif",
+  MPV: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/BYD-eMax-7-081020241821_hmfp1f.avif",
+ 
+};
+
+
+const getVehicleTypeWithImage = async (req, res) => {
+  try {
+    const { vehicleType} = req.query;
+
+    if (!vehicleType) {
+      return res.status(400).json({
+        success: false,
+        message: "VehicleType is required",
+      });
+    }
+
+    const defaultPrice = await DefaultPrice.find({ vehicleType });
+
+    const imageUrl = vehicleImages[vehicleType] || null;
+
+    return res.status(200).json({
+      success: true,
+      vehicleType,
+      image: imageUrl,
+    });
+  } catch (error) {
+    console.error("Error in getDefaultPrice:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Fetch Default Price,Image ",
+      error: error.message,
+    });
+  }
+};
+
 
 //✅ Get All Cabs
 const getAllCabs = async (req, res) => {
@@ -372,10 +476,7 @@ const getVehicleTypeOptions = (req, res) => {
       "HatchBack",
       "Sedan",
       "SUV",
-      "MPV",
-      "Taxi",
-      "Luxury",
-      "Electric",
+      "MPV"
     ];
     return res.status(200).json({ success: true, options });
   } catch (error) {
@@ -389,26 +490,27 @@ const getVehicleTypeOptions = (req, res) => {
 };
 
 //✅DropDown Api For Rate Type
-// const getRateTypeOptions = (req, res) => {
-//   try {
-//     const options = ["Per KM", "Per Hour"];
-//     return res.status(200).json({ success: true, options });
-//   } catch (error) {
-//     console.log(error);
-//     return res.status(500).json({
-//       success: false,
-//       message: "Failed To Get Rate Type Options",
-//       error: error.message,
-//     });
-//   }
-// };
+const getRateTypeOptions = (req, res) => {
+  try {
+    const options = ["Per KM", "Per Hour"];
+    return res.status(200).json({ success: true, options });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Get Rate Type Options",
+      error: error.message,
+    });
+  }
+};
 
 module.exports = {
   addCab,
+  getVehicleTypeWithImage,
   getAllCabs,
   getCabById,
   updateCabById,
   deletCabById,
   getVehicleTypeOptions,
-  // getRateTypeOptions,
+  getRateTypeOptions,
 };
