@@ -29,6 +29,8 @@ const referEarnRoutes = require("./routes/AdminRoutes/referEarn.routes");
 const cabRoutes = require("./routes/AdminRoutes/cab.routes");
 const offerRoutes = require("./routes/AdminRoutes/offer.routes");
 const notificationRoutes = require("./routes/AdminRoutes/adminNotification.routes");
+const ticketRoutes = require("./routes/AdminRoutes/ticket.routes");
+const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
 
 //Driver Import Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -56,6 +58,8 @@ app.use("/api", settingsRoutes);
 app.use("/api/cab", cabRoutes);
 app.use("/api/offer", offerRoutes);
 app.use("/api/notification", notificationRoutes);
+app.use("/api/ticket", ticketRoutes);
+app.use("/api/booking", bookingRoutes);
 
 //Driver Use Routes
 app.use("/api/driverAuth", driverAuthRoutes);
