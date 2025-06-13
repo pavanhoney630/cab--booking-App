@@ -12,6 +12,7 @@ const {
   getAvailableCabsWithFare,
   confirmRideBooking,
   confirmAdvancePayment,
+  verifyAdvancePayment,
 } = require("../../controllers/UserController/ride.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
  
@@ -27,6 +28,7 @@ router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);
 router.get("/getAllRelationshipOptions",getRelationshipOptions);
 router.get("/getAllValidPackages", getValidPackages);
+router.get("/verifyAdvancePayment", verifyAdvancePayment);
  
 module.exports = router;
  
