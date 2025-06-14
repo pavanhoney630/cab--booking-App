@@ -418,6 +418,8 @@ const updateDriverProfile = async (req, res) => {
 
 
 
+
+
 //✅ logout
 const logout = async (req, res) => {
   try {
@@ -438,4 +440,5 @@ module.exports = {
   resendDriverOtp,
   updateDriverProfile,
   logout,
+
 };
