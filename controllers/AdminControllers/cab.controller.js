@@ -79,6 +79,7 @@ const addCab = async (req, res) => {
       fullName: { $regex: new RegExp(`^${driverName.trim()}$`, "i") },
       registrationNo: vehicleNo,
       mobileNo: parseInt(mobile),
+      driverAddress:address
     });
 
     if (!driver) {
@@ -93,6 +94,7 @@ const addCab = async (req, res) => {
         });
 
         if (adminDriver) {
+
           return res.status(400).json({
             success: false,
             message: `Vehicle number is already registered by driver: ${selfRegisteredDriver.fullName}`,
@@ -103,12 +105,13 @@ const addCab = async (req, res) => {
       const adminDriver = await AdminDriver.findOne({
         driverName: { $regex: new RegExp(`^${driverName.trim()}$`, "i") },
         mobileNo: parseInt(mobile),
+        address:address
       });
 
       if (!adminDriver) {
         return res.status(400).json({
           success: false,
-          message: "Driver not found with matching name and mobile number",
+          message: "Driver not found with matching name and mobile number and address",
         });
       }
 

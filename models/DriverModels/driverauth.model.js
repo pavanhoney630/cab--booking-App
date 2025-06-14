@@ -25,6 +25,10 @@ const DriverAuthSchema = new mongoose.Schema({
     type: String,
     default: ""
   },
+  driverAddress:{
+    type:String,
+    default:""
+  },
   registrationNo: {
     type: String,
     default: ""

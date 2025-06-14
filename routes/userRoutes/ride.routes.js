@@ -3,8 +3,8 @@ const router = express.Router();
 const {
   oneWayRideBooking ,
   rentalOutStationRideBooking,
-  getAllRidesBooking,
-  getRideBookingById,
+  // getAllRidesBooking,
+  // getRideBookingById,
   getUserForOptions,
   getPickupOptions,
   getRelationshipOptions,
@@ -12,6 +12,7 @@ const {
   getAvailableCabsWithFare,
   confirmRideBooking,
   confirmAdvancePayment,
+  getRideHistory,
 } = require("../../controllers/UserController/ride.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
  
@@ -19,10 +20,11 @@ const { userValidateToken } = require("../../middlewares/user.middleware");
 router.post("/bookRide", userValidateToken, oneWayRideBooking)
 router.post("/bookRentalOrOutstation", userValidateToken, rentalOutStationRideBooking);
 router.get("/getAvailableCabsWithFare", userValidateToken, getAvailableCabsWithFare);
-router.get("/getAllRideBooking", getAllRidesBooking)
+router.get("/getRideHistory", userValidateToken, getRideHistory);
+// router.get("/getAllRideBooking", getAllRidesBooking)
 router.post("/confirmRideBooking/:rideId", userValidateToken, confirmRideBooking);
 router.post("/confirmAdvancePayment/:rideId", userValidateToken, confirmAdvancePayment);
-router.get("/getRideBookingById/:id", getRideBookingById); 
+// router.get("/getRideBookingById/:id", getRideBookingById); 
 router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);
 router.get("/getAllRelationshipOptions",getRelationshipOptions);

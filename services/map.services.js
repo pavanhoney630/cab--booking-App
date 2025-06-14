@@ -93,16 +93,15 @@ const getDistanceTime = async (origin, destination) => {
 const getFare = (distanceMeters, durationSeconds, cab) => {
   const distanceInKm = distanceMeters / 1000;
 
-  if (cab.rateType === "Per KM") {
-    return Math.round(cab.price * distanceInKm);
-  } else if (cab.rateType === "Per Hour") {
+  if (cab.priceOptions.rateType === "Per KM") {
+    return Math.round(cab.priceOptions.price * distanceInKm);
+  } else if (cab.priceOptions.rateType === "Per Hour") {
     const durationInHours = durationSeconds / 3600;
-    return Math.round(cab.price * durationInHours);
+    return Math.round(cab.priceOptions.price * durationInHours);
   } else {
     throw new Error(`Unsupported rateType: ${cab.rateType}`);
   }
 };
-
 
 // ✅ Get Address Coordinates
 const getAddressCoordinate = async (address) => {

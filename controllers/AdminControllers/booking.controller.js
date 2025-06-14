@@ -7,79 +7,89 @@ const DriverAuth = require("../../models/DriverModels/driverauth.model");
 // ✅ Create Booking
 const createBooking = async (req, res) => {
     try {
-        const {
-            customerName,
-            customerMobileNo,
-            customerEmail,
-            driverName,
-            driverMobileNo,
-            driverEmail,
-            pickupLocation,
-            stoppage,
-            destination,
-            typeOfTaxi,
-            amount,
-            modeOfPayment,
-            bookingType,
-            bookingTime,
-            bookingStatus,
-        } = req.body;
-
-        // 📌 Validate driver existence in either Driver or DriverAuth model
-        const driverExists =
-            (await AdminDriver.findOne({
-                driverName,
-                mobileNo: driverMobileNo,
-                email: driverEmail,
-                isDeleted: false,
-            })) ||
-            (await DriverAuth.findOne({
-                fullName: driverName,
-                mobileNo: driverMobileNo,
-                email: driverEmail,
-                isVerified: true,
-            }));
-
-        if (!driverExists) {
-            return res.status(400).json({
-                success: false,
-                message: "Driver not found in system. Please register driver first.",
-            });
-        }
-
-        // 📌 Create the booking
-        const newBooking = await Booking.create({
-            customerName,
-            customerMobileNo,
-            customerEmail,
-            driverName,
-            driverMobileNo,
-            driverEmail,
-            pickupLocation,
-            stoppage,
-            destination,
-            typeOfTaxi,
-            amount,
-            modeOfPayment,
-            bookingType,
-            bookingTime,
-            bookingStatus,
+      const {
+        customerName,
+        customerMobileNo,
+        customerEmail,
+        driverName,
+        driverMobileNo,
+        driverEmail,
+        pickupLocation,
+        stoppage,
+        destination,
+        typeOfTaxi,
+        amount,
+        modeOfPayment,
+        bookingType,
+        bookingTime,
+        bookingStatus,
+      } = req.body;
+  
+      // 📌 Validate bookingTime: must be a valid Date
+      const bookingDate = new Date(bookingTime);
+      if (!bookingTime || isNaN(bookingDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid bookingTime. Please provide a valid date in ISO format (e.g., 2025-06-11T10:30:00.000Z).",
         });
-
-        return res.status(201).json({
-            success: true,
-            message: "Booking created successfully",
-            data: newBooking,
+      }
+  
+      // 📌 Validate driver existence in either Driver or DriverAuth model
+      const driverExists =
+        (await AdminDriver.findOne({
+          driverName,
+          mobileNo: driverMobileNo,
+          email: driverEmail,
+          isDeleted: false,
+        })) ||
+        (await DriverAuth.findOne({
+          fullName: driverName,
+          mobileNo: driverMobileNo,
+          email: driverEmail,
+          isVerified: true,
+        }));
+  
+      if (!driverExists) {
+        return res.status(400).json({
+          success: false,
+          message: "Driver not found in system. Please register driver first.",
         });
+      }
+  
+      // 📌 Create the booking
+      const newBooking = await Booking.create({
+        customerName,
+        customerMobileNo,
+        customerEmail,
+        driverName,
+        driverMobileNo,
+        driverEmail,
+        pickupLocation,
+        stoppage,
+        destination,
+        typeOfTaxi,
+        amount,
+        modeOfPayment,
+        bookingType,
+        bookingTime: bookingDate, // store valid Date object
+        bookingStatus,
+      });
+  
+      return res.status(201).json({
+        success: true,
+        message: "Booking created successfully",
+        data: newBooking,
+      });
     } catch (error) {
-        console.error("Error creating booking:", error.message);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to create booking",
-            error: error.message,
-        });
+      console.error("Error creating booking:", error.message);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to create booking",
+        error: error.message,
+      });
     }
-};
+  };
+  
 
 
 // ✅ Get All Bookings (Paginated + Filtered + Ascending by Time)
