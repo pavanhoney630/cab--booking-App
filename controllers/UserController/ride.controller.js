@@ -384,7 +384,7 @@ const rentalOutStationRideBooking = async (req, res) => {
       selectedPackage,
       distance: `${calculatedDistance} km`,
       duration: calculatedDuration,
-      fareEstimate,
+      // fareEstimate,
       cabOptions,
     });
 
@@ -403,7 +403,7 @@ const rentalOutStationRideBooking = async (req, res) => {
         selectedPackage,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
-        fareEstimate,
+        // fareEstimate,
         cabOptions,
         rideStatus: newRide.rideStatus,
         createdAt: newRide.createdAt,
