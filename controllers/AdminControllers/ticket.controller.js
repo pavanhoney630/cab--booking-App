@@ -25,10 +25,10 @@ const createTicket = async (req, res) => {
       await newTicket.save();
   
       await Message.create({
-        ticketId: ticketId,               // Associated via UUID
+        ticketId: ticketId,               
         senderId: userId,
         senderType: userType,
-        receiverType: 'Admin',           // Assuming Admin is always the receiver
+        receiverType: 'Admin',           
         content: message,
         read: false
       });
