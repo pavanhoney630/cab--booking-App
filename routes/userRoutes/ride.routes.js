@@ -12,6 +12,7 @@ const {
   getAvailableCabsWithFare,
   confirmRideBooking,
   confirmAdvancePayment,
+  verifyAdvancePayment,
 } = require("../../controllers/UserController/ride.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
  
@@ -19,7 +20,7 @@ const { userValidateToken } = require("../../middlewares/user.middleware");
 router.post("/bookRide", userValidateToken, oneWayRideBooking)
 router.post("/bookRentalOrOutstation", userValidateToken, rentalOutStationRideBooking);
 router.get("/getAvailableCabsWithFare", userValidateToken, getAvailableCabsWithFare);
-router.get("/getRideHistory", userValidateToken, getRideHistory);
+// router.get("/getRideHistory", userValidateToken, getRideHistory);
 // router.get("/getAllRideBooking", getAllRidesBooking)
 router.post("/confirmRideBooking/:rideId", userValidateToken, confirmRideBooking);
 router.post("/confirmAdvancePayment/:rideId", userValidateToken, confirmAdvancePayment);
@@ -28,7 +29,7 @@ router.get("/getAllUserOptions", getUserForOptions);
 router.get("/getAllPickupOptions", getPickupOptions);
 router.get("/getAllRelationshipOptions",getRelationshipOptions);
 router.get("/getAllValidPackages", getValidPackages);
-router.get("/verifyAdvancePayment", verifyAdvancePayment);
+router.get("/verifyAdvancePayment",userValidateToken, verifyAdvancePayment);
  
 module.exports = router;
  
