@@ -5,8 +5,8 @@ const Cab = require("../../models/AdminModels/cab.model");
 const offerModel = require("../../models/AdminModels/offer.model");
 const Razorpay = require("razorpay");
 const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID ||"rzp_live_D3D9CzhhPmwAZe" ,
-  key_secret: process.env.RAZORPAY_KEY_SECRET ||"gTPUidHTVpnljtGjLZHUcFV4" 
+  key_id: process.env.RAZORPAY_KEY_ID || "rzp_live_D3D9CzhhPmwAZe",
+  key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
 });
 
 // Helper function to convert seconds to duration text
@@ -17,8 +17,9 @@ function convertSecondsToDurationText(seconds) {
   } else {
     const hrs = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hrs} hr${hrs > 1 ? "s" : ""} ${mins > 0 ? mins + " mins" : ""
-      }`.trim();
+    return `${hrs} hr${hrs > 1 ? "s" : ""} ${
+      mins > 0 ? mins + " mins" : ""
+    }`.trim();
   }
 }
 
@@ -39,27 +40,36 @@ const oneWayRideBooking = async (req, res) => {
     const validUserFor = ["For Me", "For Others"];
 
     if (!pickupLocation || !dropLocation || !pickups || !userFor) {
-      return res.status(400).json({ success: false, message: "Missing required fields" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Missing required fields" });
     }
 
     if (!validPickups.includes(pickups)) {
-      return res.status(400).json({ success: false, message: "Invalid pickups value" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid pickups value" });
     }
 
     if (!validUserFor.includes(userFor)) {
-      return res.status(400).json({ success: false, message: "Invalid userFor value" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid userFor value" });
     }
 
     if (pickups === "Pickup Later") {
       if (!pickupLater?.pickupDate || !pickupLater?.pickupTime) {
         return res.status(400).json({
           success: false,
-          message: "pickupLater.pickupDate and pickupLater.pickupTime are required",
+          message:
+            "pickupLater.pickupDate and pickupLater.pickupTime are required",
         });
       }
     }
 
-    const dropPoints = Array.isArray(dropLocation) ? dropLocation : [dropLocation];
+    const dropPoints = Array.isArray(dropLocation)
+      ? dropLocation
+      : [dropLocation];
     if (!dropPoints.every((loc) => typeof loc === "string")) {
       return res.status(400).json({
         success: false,
@@ -73,13 +83,19 @@ const oneWayRideBooking = async (req, res) => {
     const waypoints = [pickupLocation, ...dropPoints];
 
     for (let i = 0; i < waypoints.length - 1; i++) {
-      const { distance, duration } = await getDistanceTime(waypoints[i], waypoints[i + 1]);
+      const { distance, duration } = await getDistanceTime(
+        waypoints[i],
+        waypoints[i + 1]
+      );
       totalDistanceMeters += distance.value;
       totalDurationSeconds += duration.value;
     }
 
-    const calculatedDistance = parseFloat((totalDistanceMeters / 1000).toFixed(1));
-    const calculatedDuration = convertSecondsToDurationText(totalDurationSeconds);
+    const calculatedDistance = parseFloat(
+      (totalDistanceMeters / 1000).toFixed(1)
+    );
+    const calculatedDuration =
+      convertSecondsToDurationText(totalDurationSeconds);
 
     // Intermediate stop validation
     const validateIntermediateStop = async (stop) => {
@@ -90,7 +106,9 @@ const oneWayRideBooking = async (req, res) => {
       const allowedMargin = 1.5;
 
       if (totalWithStop > direct.distance.value * allowedMargin) {
-        throw new Error(`${stop} must be between pickupLocation and dropLocation`);
+        throw new Error(
+          `${stop} must be between pickupLocation and dropLocation`
+        );
       }
     };
 
@@ -103,22 +121,45 @@ const oneWayRideBooking = async (req, res) => {
 
     const cabs = await Cab.find({ isDeleted: false });
     if (!cabs || cabs.length === 0) {
-      return res.status(404).json({ success: false, message: "No cabs available" });
+      return res
+        .status(404)
+        .json({ success: false, message: "No cabs available" });
     }
 
     const fareEstimate = {};
     const cabOptions = [];
 
     for (const cab of cabs) {
-      const fare = getFare(totalDistanceMeters, totalDurationSeconds, cab);
-      fareEstimate[cab.vehicleType] = fare;
+      const perKmOptions = (cab.priceOptions || []).filter(
+        (opt) => opt.rateType === "Per KM"
+      );
+
+      if (perKmOptions.length === 0) continue; // skip cabs without Per KM rate
+
+      const priceEstimates = [];
+
+      for (const priceOption of perKmOptions) {
+        const fare = getFare(totalDistanceMeters, totalDurationSeconds, {
+          ...cab.toObject(),
+          priceOptions: {
+            rateType: priceOption.rateType,
+            price: priceOption.price,
+          },
+        });
+
+        priceEstimates.push({
+          rateType: priceOption.rateType,
+          price: `₹${fare}/-`,
+        });
+      }
+
+      fareEstimate[cab.vehicleType] = priceEstimates;
 
       cabOptions.push({
         _id: cab._id,
         image: cab.image,
         vehicleType: cab.vehicleType,
-        price: `₹${fare}`,
-        rate: `₹${cab.price}/${cab.rateType === 'Per KM' ? 'Km' : ''}`,
+        priceEstimates,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
       });
@@ -173,7 +214,6 @@ const oneWayRideBooking = async (req, res) => {
   }
 };
 
-
 //✅ Book Ride for Rental and OutStation
 const rentalOutStationRideBooking = async (req, res) => {
   try {
@@ -190,7 +230,13 @@ const rentalOutStationRideBooking = async (req, res) => {
     const validRideTypes = ["Rental", "OutStation"];
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
-    const validRelationships = ["Friend", "Relative", "Mother", "Father", "Sibling"];
+    const validRelationships = [
+      "Friend",
+      "Relative",
+      "Mother",
+      "Father",
+      "Sibling",
+    ];
     const validPackages = [
       "1hr/10km",
       "1hr/20km",
@@ -200,24 +246,40 @@ const rentalOutStationRideBooking = async (req, res) => {
       "1hr/60km",
     ];
 
-    if (!rideType || !pickupLocation || !pickups || !selectedPackage || !userFor) {
-      return res.status(400).json({ success: false, message: "Missing required fields" });
+    if (
+      !rideType ||
+      !pickupLocation ||
+      !pickups ||
+      !selectedPackage ||
+      !userFor
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Missing required fields" });
     }
 
     if (!validRideTypes.includes(rideType)) {
-      return res.status(400).json({ success: false, message: "Invalid rideType" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid rideType" });
     }
 
     if (!validPickups.includes(pickups)) {
-      return res.status(400).json({ success: false, message: "Invalid pickups value" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid pickups value" });
     }
 
     if (!validPackages.includes(selectedPackage)) {
-      return res.status(400).json({ success: false, message: "Invalid selectedPackage" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid selectedPackage" });
     }
 
     if (!validUserFor.includes(userFor)) {
-      return res.status(400).json({ success: false, message: "Invalid userFor value" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid userFor value" });
     }
 
     if (userFor === "For Me" && forOthers) {
@@ -251,40 +313,61 @@ const rentalOutStationRideBooking = async (req, res) => {
       if (!pickupLater?.pickupDate || !pickupLater?.pickupTime) {
         return res.status(400).json({
           success: false,
-          message: "pickupLater.pickupDate and pickupLater.pickupTime are required",
+          message:
+            "pickupLater.pickupDate and pickupLater.pickupTime are required",
         });
       }
     }
 
+    // Calculate time and distance from package
     const [hourStr, kmStr] = selectedPackage.split("/");
     const hours = parseInt(hourStr.replace("hr", "").trim());
     const kms = parseInt(kmStr.replace("km", "").trim());
 
     const calculatedDistance = kms;
     const calculatedDuration = `${hours} hour${hours !== 1 ? "s" : ""}`;
+    const distanceMeters = kms * 1000;
+    const durationSeconds = hours * 3600;
 
     const cabs = await Cab.find({ isDeleted: false });
     if (!cabs || cabs.length === 0) {
-      return res.status(404).json({ success: false, message: "No cabs available" });
+      return res
+        .status(404)
+        .json({ success: false, message: "No cabs available" });
     }
 
     const fareEstimate = {};
     const cabOptions = [];
 
     for (const cab of cabs) {
-      const distanceMeters = kms * 1000;
-      const durationSeconds = hours * 3600;
+      const priceEstimates = [];
 
-      const fare = getFare(distanceMeters, durationSeconds, cab);
+      if (Array.isArray(cab.priceOptions) && cab.priceOptions.length > 0) {
+        for (const priceOption of cab.priceOptions) {
+          let fare = 0;
 
-      fareEstimate[cab.vehicleType] = fare;
+          if (priceOption.rateType === "Per KM") {
+            fare = kms * priceOption.price;
+          } else if (priceOption.rateType === "Per Hour") {
+            fare = hours * priceOption.price;
+          }
+
+          priceEstimates.push({
+            rateType: priceOption.rateType,
+            price: `₹${fare}/-`,
+          });
+        }
+      }
+
+      if (priceEstimates.length === 0) continue;
+
+      fareEstimate[cab.vehicleType] = priceEstimates;
 
       cabOptions.push({
         _id: cab._id,
         image: cab.image,
         vehicleType: cab.vehicleType,
-        price: `₹${fare}`,
-        rate: `₹${cab.price}/${cab.rateType === 'Per KM' ? 'Km' : 'Hour'}`,
+        priceEstimates,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
       });
@@ -301,7 +384,7 @@ const rentalOutStationRideBooking = async (req, res) => {
       selectedPackage,
       distance: `${calculatedDistance} km`,
       duration: calculatedDuration,
-      fareEstimate,
+      // fareEstimate,
       cabOptions,
     });
 
@@ -320,7 +403,7 @@ const rentalOutStationRideBooking = async (req, res) => {
         selectedPackage,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
-        fareEstimate,
+        // fareEstimate,
         cabOptions,
         rideStatus: newRide.rideStatus,
         createdAt: newRide.createdAt,
@@ -337,28 +420,30 @@ const rentalOutStationRideBooking = async (req, res) => {
   }
 };
 
-
 //✅ Get Available Cabs with Fare
 const getAvailableCabsWithFare = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    const rides = await Ride.find({ user: userId })
-      .select("fareEstimate rideStatus distance duration");
+    const rides = await Ride.find({ user: userId }).select(
+      "fareEstimate rideStatus distance duration"
+    );
 
     const formattedRides = await Promise.all(
       rides.map(async (ride) => {
         // 1. Get available vehicle types from fareEstimate
         const vehicleTypes = Object.keys(ride.fareEstimate || {}).filter(
           (key) =>
-            ["Sedan", "SUV", "Hatchback", "Auto", "Bike", "Luxury", "Electric", "Taxi", "MPV"].includes(key)
+            ["Sedan", "SUV", "HatchBack", "Auto", "Bike", "MPV"].includes(key)
         );
 
         // 2. Find all cabs matching those vehicleTypes and not deleted
         const cabs = await Cab.find({
           vehicleType: { $in: vehicleTypes },
-          isDeleted: false
-        }).select("_id image vehicleType price").lean();
+          isDeleted: false,
+        })
+          .select("_id image vehicleType priceOptions")
+          .lean();
 
         // 3. Format distance
         let formattedDistance = "0 Km";
@@ -392,13 +477,14 @@ const getAvailableCabsWithFare = async (req, res) => {
           cab: cabs, // Now an array of all matching cab types
           distance: formattedDistance,
           duration: formattedDuration,
-          // price: (() => {
-          //   const price = {};
-          //   vehicleTypes.forEach((key) => {
-          //     price[key] = ride.fareEstimate[key];
-          //   });
-          //   return price;
-          // })(),
+
+          price: (() => {
+            const price = {};
+            vehicleTypes.forEach((key) => {
+              price[key] = ride.fareEstimate[key];
+            });
+            return price;
+          })(),
           rideStatus: "Pending",
         };
       })
@@ -409,7 +495,6 @@ const getAvailableCabsWithFare = async (req, res) => {
       message: "Available cabs with fare fetched successfully",
       rides: formattedRides,
     });
-
   } catch (error) {
     console.error("Get Available Cabs Error:", error);
     return res.status(500).json({
@@ -419,7 +504,6 @@ const getAvailableCabsWithFare = async (req, res) => {
     });
   }
 };
-
 
 //✅ Confirm Ride Booking
 const confirmRideBooking = async (req, res) => {
@@ -433,7 +517,6 @@ const confirmRideBooking = async (req, res) => {
         .json({ success: false, message: "Ride ID is required" });
     }
 
-    // Fetch the ride
     const ride = await Ride.findById(rideId).populate("cabDetails");
     if (!ride) {
       return res
@@ -441,96 +524,100 @@ const confirmRideBooking = async (req, res) => {
         .json({ success: false, message: "Ride not found" });
     }
 
-    let selectedVehicleType = null;
-    let totalAmount = 0;
-
-    // Vehicle type handling
-    if (vehicleType) {
-      const cab = await Cab.findOne({
-        vehicleType: vehicleType,
-        isDeleted: false,
-      });
-      if (!cab) {
-        return res.status(404).json({
-          success: false,
-          message: `No available cabs found for type: ${vehicleType}`,
-        });
-      }
-      ride.cabDetails = cab._id;
-      selectedVehicleType = vehicleType;
-    } else if (ride.cabDetails) {
-      selectedVehicleType = ride.cabDetails.vehicleType;
-    } else {
+    let selectedVehicleType =
+      vehicleType || (ride.cabDetails && ride.cabDetails.vehicleType);
+    if (!selectedVehicleType) {
       return res.status(400).json({
         success: false,
         message: "No vehicle type selected",
       });
     }
 
-    // Base fare lookup
-    if (ride.fareEstimate && ride.fareEstimate[selectedVehicleType]) {
-      totalAmount = parseFloat(ride.fareEstimate[selectedVehicleType]);
-    } else {
+    // ✅ Get baseFare from fareEstimate
+    let baseFare = 0;
+    if (
+      ride.fareEstimate &&
+      typeof ride.fareEstimate === "object" &&
+      ride.fareEstimate[selectedVehicleType] &&
+      Array.isArray(ride.fareEstimate[selectedVehicleType]) &&
+      ride.fareEstimate[selectedVehicleType].length > 0 &&
+      ride.fareEstimate[selectedVehicleType][0].price
+    ) {
+      const priceString = ride.fareEstimate[selectedVehicleType][0].price; // e.g., "₹44496/-"
+      baseFare = parseInt(priceString.replace(/[^\d]/g, ""));
+    }
+
+    if (!baseFare || baseFare <= 0) {
       return res.status(400).json({
         success: false,
-        message: `No fare estimate found for vehicle type: ${selectedVehicleType}`,
+        message: `No valid fare found for vehicle type: ${selectedVehicleType}`,
       });
     }
 
     let discountPercent = 0;
     let discountAmount = 0;
 
-    // Apply coupon if provided
+    // ✅ Apply coupon if provided
     if (couponCode) {
       const couponDoc = await offerModel.findOne({
-        couponCode: couponCode,
-        $or: [
-          { userType: "User" }, // Only apply coupons specifically for users or available to all
-        ],
+        couponCode,
+        userType: "User",
         isDeleted: false,
       });
-      //  console.log('Available coupons:', couponDoc.map(c => c.couponCode));
+
       if (!couponDoc) {
-        console.log("Searching for coupon code:", couponCode.trim());
-        return res
-          .status(400)
-          .json({ success: false, message: "Invalid coupon code" });
-      }
-      if (couponDoc.discountPercent) {
-        discountPercent = parseFloat(couponDoc.discountPercent);
-      } else if (couponDoc.discountRate) {
-        discountPercent = parseFloat(couponDoc.discountRate);
+        return res.status(400).json({
+          success: false,
+          message: "Invalid coupon code",
+        });
       }
 
-      discountAmount = Math.round((totalAmount * discountPercent) / 100);
-    } else {
-      ride.couponCode = undefined;
+      discountPercent = parseFloat(
+        couponDoc.discountPercent || couponDoc.discountRate || 0
+      );
+      discountAmount = Math.round((baseFare * discountPercent) / 100);
     }
-    // Final amount calculations
-    const discountedTotal = Math.round(totalAmount - discountAmount);
-    const advanceAmount = Math.round(discountedTotal * 0.2);
-    const pendingAmount = discountedTotal - advanceAmount;
 
-    // Update ride
+    const totalAmount = Math.round(baseFare - discountAmount);
+    const advanceAmount = Math.round(totalAmount * 0.2);
+    const pendingAmount = totalAmount - advanceAmount;
+
+    // ✅ Assign cabDetails if not already set
+    if (!ride.cabDetails && vehicleType) {
+      const cab = await Cab.findOne({
+        vehicleType,
+        isDeleted: false,
+      });
+
+      if (!cab) {
+        return res.status(404).json({
+          success: false,
+          message: `No cab found for vehicle type: ${vehicleType}`,
+        });
+      }
+
+      ride.cabDetails = cab._id;
+    }
+
+    // ✅ Update ride
     ride.rideStatus = "Ongoing";
-    ride.paymentStatus = "unpaid";
+    ride.paymentStatus = "Unpaid";
+    ride.couponCode = couponCode || undefined;
 
     ride.fareEstimate = {
-      ...ride.fareEstimate,
+      ...(ride.fareEstimate || {}),
       selectedVehicleType,
+      baseFare,
       discountPercent,
       discountAmount,
-      totalAmount: Math.round(totalAmount),
-      totalAmountAfterDiscount: discountedTotal,
+      totalAmount,
       advanceAmount,
       pendingAmount,
     };
 
     await ride.save();
 
-    const updatedRide = await Ride.findById(ride._id)
-      .populate("cabDetails")
-      .populate("couponCode");
+    const updatedRide = await Ride.findById(ride._id).populate("cabDetails");
 
     return res.status(200).json({
       success: true,
@@ -539,10 +626,10 @@ const confirmRideBooking = async (req, res) => {
         rideStatus: updatedRide.rideStatus,
         paymentStatus: updatedRide.paymentStatus,
         selectedVehicleType,
-        baseFare: Math.round(totalAmount),
+        baseFare,
         discountPercent,
         discountAmount,
-        totalAmount: discountedTotal,
+        totalAmount,
         advanceAmount,
         pendingAmount,
       },
@@ -560,19 +647,21 @@ const confirmRideBooking = async (req, res) => {
 const cancleRideBooking = async (req, res) => {
   try {
     const { rideId } = req.params;
-    const{cancelReason} = req.body;
+    const { cancelReason } = req.body;
 
-    const validReasons = ['Plan Change', 'High Price', 'Others'];
+    const validReasons = ["Plan Change", "High Price", "Others"];
     if (!cancelReason || !validReasons.includes(cancelReason)) {
       return res.status(400).json({
         success: false,
-        message: `Cancel reason is required and must be one of: ${validReasons.join(", ")}`,
+        message: `Cancel reason is required and must be one of: ${validReasons.join(
+          ", "
+        )}`,
       });
     }
 
-    if(cancelReason === "Others"){
-      const {OtherReason} = req.body;
-      if(!OtherReason){
+    if (cancelReason === "Others") {
+      const { OtherReason } = req.body;
+      if (!OtherReason) {
         return res.status(400).json({
           success: false,
           message: "Other reason is required",
@@ -644,8 +733,8 @@ const getAllRidesBooking = async (req, res) => {
           sortOrder === "asc"
             ? { createdAt: 1 }
             : sortOrder === "desc"
-              ? { createdAt: -1 }
-              : {}
+            ? { createdAt: -1 }
+            : {}
         )
         .skip((page - 1) * limit)
         .limit(limit),
@@ -759,7 +848,7 @@ const confirmAdvancePayment = async (req, res) => {
   try {
     const { rideId } = req.params;
     const { paymentMethod } = req.body;
- 
+
     if (!rideId) {
       return res.status(400).json({
         success: false,
@@ -772,7 +861,7 @@ const confirmAdvancePayment = async (req, res) => {
         message: "Payment method is required",
       });
     }
- 
+
     // Validate payment method
     if (!["Cash", "Online"].includes(paymentMethod)) {
       return res.status(400).json({
@@ -780,19 +869,19 @@ const confirmAdvancePayment = async (req, res) => {
         message: "Invalid payment method. Must be either 'Cash' or 'Online'",
       });
     }
- 
+
     // Fetch the ride with populated details
     const ride = await Ride.findById(rideId)
       .populate("cabDetails")
       .populate("user");
- 
+
     if (!ride) {
       return res.status(404).json({
         success: false,
         message: "Ride not found",
       });
     }
- 
+
     // Check ride status
     if (["Completed", "Cancelled"].includes(ride.rideStatus)) {
       return res.status(400).json({
@@ -800,31 +889,34 @@ const confirmAdvancePayment = async (req, res) => {
         message: "Cannot process payment for completed or cancelled rides",
       });
     }
- 
+
     // Check payment status
-    if (ride.paymentStatus === "Advance Paid" || ride.paymentStatus === "Paid") {
+    if (
+      ride.paymentStatus === "Advance Paid" ||
+      ride.paymentStatus === "Paid"
+    ) {
       return res.status(400).json({
         success: false,
         message: "Advance payment already processed for this ride",
       });
     }
- 
+
+    // Calculate amounts
+    const totalAmount = ride.fareEstimate.advanceAmount;
+    const advanceAmount = ride.fareEstimate?.advanceAmount;
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+
     // Validate fare estimate
-    if (!ride.fareEstimate?.totalAmountAfterDiscount) {
+    if (!ride.fareEstimate?.advanceAmount) {
       return res.status(400).json({
         success: false,
         message: "Ride fare information is incomplete",
       });
     }
- 
-    // Calculate amounts
-    const totalAmount = ride.fareEstimate?.totalAmountAfterDiscount;
-    const advanceAmount = ride.fareEstimate?.advanceAmount;
-    const pendingAmount = ride.fareEstimate?.pendingAmount;
- 
+
     // Generate OTP (4 digits)
     const otp = Math.floor(1000 + Math.random() * 9000);
- 
+
     // Handle online payment
     if (paymentMethod === "Online") {
       const paymentLink = await razorpay.paymentLink.create({
@@ -839,12 +931,276 @@ const confirmAdvancePayment = async (req, res) => {
           contact: ride.user.phoneNumber?.toString() || "",
           email: ride.user.email || "",
         },
- 
         notes: {
           rideId: ride._id.toString(),
           vehicleType: ride.cabDetails?.vehicleType || "Not specified",
           pickupLocation: ride.pickupLocation,
           otp: otp.toString(),
+        },
+        callback_url: `${process.env.BASE_URL}/api/rides/payment/verify`,
+        callback_method: "get",
+        options: {
+          checkout: {
+            name: "Ride Booking",
+            description: `Advance payment for your ride (₹${advanceAmount})`,
+            prefill: {
+              contact: ride.user.phoneNumber?.toString() || "",
+              email: ride.user.email || "",
+            },
+            theme: {
+              color: "#3399cc",
+            },
+            config: {
+              display: {
+                blocks: {
+                  banks: {
+                    name: "Pay using UPI",
+                    instruments: [
+                      {
+                        method: "upi",
+                      },
+                    ],
+                  },
+                },
+                sequence: ["block.banks"],
+              },
+            },
+          },
+        },
+      });
+
+      // Only store payment details without changing statuses yet
+      ride.paymentMethod = paymentMethod;
+      ride.otp = otp;
+      ride.paymentLinkId = paymentLink.id;
+      ride.paymentLinkStatus = "created";
+      await ride.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Payment link created successfully",
+        data: {
+          paymentUrl: paymentLink.short_url,
+          rideId: ride._id,
+          otp,
+          advanceAmount,
+          pendingAmount,
+          totalAmount,
+          paymentMethod,
+          rideStatus: ride.rideStatus, // Current status (unchanged)
+          paymentStatus: ride.paymentStatus, // Current status (unchanged)
+        },
+      });
+    }
+  } catch (error) {
+    console.error("Advance payment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
+
+const verifyAdvancePayment = async (req, res) => {
+  try {
+    const { payment_link_id, payment_link_status, rideId } = req.query;
+
+    if (!payment_link_id) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment link ID is required",
+      });
+    }
+
+    // Verify payment with Razorpay
+    const paymentLink = await razorpay.paymentLink.fetch(payment_link_id);
+
+    if (paymentLink.status === "paid") {
+      // Find and update the ride using either paymentLinkId or rideId
+      const ride = await Ride.findOne({
+        $or: [{ paymentLinkId: payment_link_id }, { _id: rideId }],
+      });
+
+      if (!ride) {
+        return res.status(404).json({
+          success: false,
+          message: "Ride not found",
+        });
+      }
+
+      // Update ride details
+      ride.paymentStatus = "Advance Paid";
+      ride.rideStatus = "Ongoing";
+      ride.paymentLinkStatus = payment_link_status;
+      ride.razorpayPaymentId = paymentLink.payments[0]?.payment_id || null;
+      ride.transactionId = paymentLink.payments[0]?.transaction_id || null;
+
+      await ride.save();
+
+      // Prepare response data
+      const responseData = {
+        success: true,
+        message: "Payment verified successfully",
+        data: {
+          rideId: ride._id,
+          paymentStatus: ride.paymentStatus,
+          rideStatus: ride.rideStatus,
+          advanceAmount: ride.fareEstimate.advanceAmount,
+          pendingAmount: ride.fareEstimate.pendingAmount,
+          transactionId: ride.transactionId,
+          paymentTime: new Date(),
+        },
+      };
+
+      // Send response based on request type (API call or redirect)
+      if (req.get("Accept")?.includes("application/json")) {
+        return res.status(200).json(responseData);
+      } else {
+        // Store payment verification in session for frontend
+        req.session.paymentVerification = responseData;
+        return res.redirect(
+          `${process.env.FRONTEND_URL}/payment-success?rideId=${ride._id}`
+        );
+      }
+    } else {
+      const errorMessage = `Payment not completed. Status: ${paymentLink.status}`;
+      if (req.get("Accept")?.includes("application/json")) {
+        return res.status(400).json({
+          success: false,
+          message: errorMessage,
+        });
+      } else {
+        return res.redirect(
+          `${
+            process.env.FRONTEND_URL
+          }/payment-failed?error=${encodeURIComponent(errorMessage)}`
+        );
+      }
+    }
+  } catch (error) {
+    console.error("Payment verification error:", error);
+
+    const errorResponse = {
+      success: false,
+      message: "Payment verification failed",
+      error: error.message,
+    };
+
+    if (req.get("Accept")?.includes("application/json")) {
+      return res.status(500).json(errorResponse);
+    } else {
+      return res.redirect(
+        `${process.env.FRONTEND_URL}/payment-failed?error=${encodeURIComponent(
+          errorResponse.message
+        )}`
+      );
+    }
+  }
+};
+
+const confirmRemainingPayment = async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { paymentMethod } = req.body;
+
+    if (!rideId) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID is required",
+      });
+    }
+    if (!paymentMethod) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment method is required",
+      });
+    }
+
+    // Validate payment method
+    if (!["Cash", "Online"].includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment method. Must be either 'Cash' or 'Online'",
+      });
+    }
+
+    // Fetch the ride with populated details
+    const ride = await Ride.findById(rideId)
+      .populate("cabDetails")
+      .populate("user");
+
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
+    }
+
+    // Check ride status
+    if (["Completed", "Cancelled"].includes(ride.rideStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot process payment for completed or cancelled rides",
+      });
+    }
+
+    // Check payment status
+    if (ride.paymentStatus === "Paid") {
+      return res.status(400).json({
+        success: false,
+        message: "payment already processed for this ride",
+      });
+    }
+
+    // Check ride status
+    if (ride.rideStatus !== "Ongoing") {
+      return res.status(400).json({
+        success: false,
+        message: "Remaining payment can only be processed for ongoing rides",
+      });
+    }
+
+    // Check payment status
+    if (ride.paymentStatus !== "Advance Paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Remaining payment can only be processed when advance is paid",
+      });
+    }
+
+    // Validate fare estimate
+    if (!ride.fareEstimate?.totalAmountAfterDiscount) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride fare information is incomplete",
+      });
+    }
+
+    // Calculate amounts
+    const totalAmount = ride.fareEstimate?.totalAmountAfterDiscount;
+    // const advanceAmount = ride.fareEstimate?.advanceAmount;
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+
+    // Handle online payment
+    if (paymentMethod === "Online") {
+      const paymentLink = await razorpay.paymentLink.create({
+        amount: pendingAmount * 100,
+        currency: "INR",
+        accept_partial: false,
+        description: `Advance payment for ride #${ride._id
+          .toString()
+          .slice(-6)}`,
+        customer: {
+          name: ride.user.fullName || "Customer",
+          contact: ride.user.phoneNumber?.toString() || "",
+          email: ride.user.email || "",
+        },
+
+        notes: {
+          rideId: ride._id.toString(),
+          vehicleType: ride.cabDetails?.vehicleType || "Not specified",
+          pickupLocation: ride.pickupLocation,
         },
         // callback_url: `${process.env.BASE_URL}/api/rides/payment/verify`,
         callback_method: "get",
@@ -877,12 +1233,12 @@ const confirmAdvancePayment = async (req, res) => {
           },
         },
       });
- 
+
       // Update ride details
-      ride.paymentStatus = "Advance Paid";
-      ride.rideStatus = "Ongoing";
+      ride.paymentStatus = "Paid";
+      ride.rideStatus = "Completed";
       ride.paymentMethod = paymentMethod;
-      ride.otp = otp;
+
       ride.paymentLinkId = paymentLink.id;
       ride.paymentLinkStatus = "created";
       ride.fareEstimate = {
@@ -890,16 +1246,16 @@ const confirmAdvancePayment = async (req, res) => {
         advanceAmount,
         pendingAmount,
       };
- 
+
       await ride.save();
- 
+
       return res.status(200).json({
         success: true,
         message: "Payment link created successfully",
         data: {
           paymentUrl: paymentLink.short_url,
           rideId: ride._id,
-          otp,
+
           advanceAmount,
           pendingAmount,
           totalAmount,
@@ -932,4 +1288,5 @@ module.exports = {
   getRelationshipOptions,
   getValidPackages,
   confirmAdvancePayment,
+  verifyAdvancePayment,
 };
