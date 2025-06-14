@@ -72,10 +72,10 @@ const rentalRideSchema = new mongoose.Schema(
     dropLocation: {
       type: String,
     },
-    enterFirstStop:{
+    enterFirstStop: {
       type: String,
     },
-    enterAnotherStop:{
+    enterAnotherStop: {
       type: String,
     },
     rideStatus: {
@@ -83,10 +83,10 @@ const rentalRideSchema = new mongoose.Schema(
       enum: ["Pending", "Ongoing", "Completed", "Cancelled"],
       default: "Pending",
     },
-    paymentMethod:{
-      type:String,
-      enum:["Cash","Online"],
-      default:"Cash"
+    paymentMethod: {
+      type: String,
+      enum: ["Cash", "Online"],
+      default: "Cash",
     },
     paymentStatus: {
       type: String,
@@ -103,9 +103,8 @@ const rentalRideSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      
     },
-    cabDetails:{
+    cabDetails: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Cab",
       // required: true,
@@ -118,20 +117,25 @@ const rentalRideSchema = new mongoose.Schema(
     },
     fareEstimate: {
       type: mongoose.Schema.Types.Mixed,
-      required: true,
+      // required: true,
     },
-    couponCode:{
-      type:String,
-      ref:"ReferEarn"
+    couponCode: {
+      type: String,
+      ref: "ReferEarn",
     },
-    cancelReason:{
-      type:String,
-      enum:['Plan Change', 'High Price', 'Others']
+    paymentLinkId: String,
+    paymentLinkStatus: String,
+    razorpayPaymentId: String,
+    razorpayOrderId: String,
+    transactionId: String,
+    cancelReason: {
+      type: String,
+      enum: ["Plan Change", "High Price", "Others"],
     },
-    OtherReason:{
-      type:String,
-      default:""
-    }
+    OtherReason: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true }
 );

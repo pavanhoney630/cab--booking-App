@@ -303,7 +303,7 @@ const resendDriverOtp = async (req, res) => {
 //✅ Update Driver Profile
 const updateDriverProfile = async (req, res) => {
   try {
-    const driverId = req.driver._id;
+    const driverId = req.driver.id;
 
     const allowedUpdates = [
       'fullName', 'mobileNo', 'email', 'gender', 'DOB',
@@ -380,7 +380,7 @@ const updateDriverProfile = async (req, res) => {
       });
     }
 
-    const updatedDriver = await DriverModel.findByIdAndUpdate(
+    const updatedDriver = await DriverAuthModel.findByIdAndUpdate(
       driverId,
       { $set: updates },
       {
