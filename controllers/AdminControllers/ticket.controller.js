@@ -1,7 +1,8 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
 const { v4: uuidv4 } = require('uuid');
-const Message = require('../../models/ChatModel/messages.model');
 
+
+//✅ Create Ticket
 const createTicket = async (req, res) => {
     try {
       const userId = req.user.id;         // Extracted from auth middleware
@@ -24,13 +25,10 @@ const createTicket = async (req, res) => {
   
       await newTicket.save();
   
-      await Message.create({
+      await Ticket.create({
         ticketId: ticketId,               
-        senderId: userId,
-        senderType: userType,
-        receiverType: 'Admin',           
-        content: message,
-        read: false
+        issue: message,
+        status: 'Ongoing',
       });
   
       return res.status(201).json({ success: true, ticket: newTicket, ticketId });
@@ -40,6 +38,7 @@ const createTicket = async (req, res) => {
     }
   };
   
+//✅ Get Driver Tickets
   const getDriverTickets = async (req, res) => {
     try {
       const driverId = req.params.driverId;
@@ -50,6 +49,7 @@ const createTicket = async (req, res) => {
     }
   };
   
+//✅ Get Tickets Messages
   const getTicketsMessages = async (req, res) => {
     try {
       const userId = req.user.id;

@@ -318,6 +318,8 @@ const getCabById = async (req, res) => {
       
         serviceType: filteredServiceType,
       },
+      createdAt: cab.createdAt,
+    updatedAt: cab.updatedAt,
     });
 
     //Filter ServiceType
