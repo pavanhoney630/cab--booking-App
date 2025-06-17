@@ -208,7 +208,7 @@ const resetPassword = async (req, res) => {
 //✅get Admin Profile
 const getProfile = async (req, res) => {
   try {
-    const admin = await Admin.findById(req.admin._id).select("fullName email phoneNumber profileImage password");
+    const admin = await Admin.findById(req.admin._id).select("fullName email phoneNumber profileImage password createdAt updatedAt");
     if (!admin) {
       return res.status(400).json({
         success: false,
@@ -223,6 +223,8 @@ const getProfile = async (req, res) => {
       phoneNumber: admin.phoneNumber,
       profileImage: admin.profileImage,
       profilePassword: admin.password,
+      createdAt: admin.createdAt,
+      updatedAt: admin.updatedAt,
     });
   } catch (error) {
     console.log(error);
