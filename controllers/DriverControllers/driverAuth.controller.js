@@ -440,5 +440,4 @@ module.exports = {
   resendDriverOtp,
   updateDriverProfile,
   logout,
-
 };
