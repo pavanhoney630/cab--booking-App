@@ -299,6 +299,7 @@ const updateDriverById = async (req, res) => {
     }
  
     res.status(200).json({
+      success:true,
       message: "Driver updated successfully",
       data: updatedDriver,
     });

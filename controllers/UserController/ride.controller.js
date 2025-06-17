@@ -37,28 +37,47 @@ const oneWayRideBooking = async (req, res) => {
       enterFirstStop,
       enterAnotherStop,
     } = req.body;
+<<<<<<< HEAD
+
+    const validPickups = ["Pickup Now", "Pickup Later"];
+    const validUserFor = ["For Me", "For Others"];
+
+=======
  
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!pickupLocation || !dropLocation || !pickups || !userFor) {
       return res
         .status(400)
         .json({ success: false, message: "Missing required fields" });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!validPickups.includes(pickups)) {
       return res
         .status(400)
         .json({ success: false, message: "Invalid pickups value" });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!validUserFor.includes(userFor)) {
       return res
         .status(400)
         .json({ success: false, message: "Invalid userFor value" });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (pickups === "Pickup Later") {
       if (!pickupLater?.pickupDate || !pickupLater?.pickupTime) {
         return res.status(400).json({
@@ -68,7 +87,11 @@ const oneWayRideBooking = async (req, res) => {
         });
       }
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     const dropPoints = Array.isArray(dropLocation)
       ? dropLocation
       : [dropLocation];
@@ -78,12 +101,20 @@ const oneWayRideBooking = async (req, res) => {
         message: "dropLocation must be a string or array of strings",
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // Calculate total distance/duration
     let totalDistanceMeters = 0;
     let totalDurationSeconds = 0;
     const waypoints = [pickupLocation, ...dropPoints];
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     for (let i = 0; i < waypoints.length - 1; i++) {
       const { distance, duration } = await getDistanceTime(
         waypoints[i],
@@ -92,13 +123,21 @@ const oneWayRideBooking = async (req, res) => {
       totalDistanceMeters += distance.value;
       totalDurationSeconds += duration.value;
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     const calculatedDistance = parseFloat(
       (totalDistanceMeters / 1000).toFixed(1)
     );
     const calculatedDuration =
       convertSecondsToDurationText(totalDurationSeconds);
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // Intermediate stop validation
     const validateIntermediateStop = async (stop) => {
       const fromPickup = await getDistanceTime(pickupLocation, stop);
@@ -106,40 +145,67 @@ const oneWayRideBooking = async (req, res) => {
       const direct = await getDistanceTime(pickupLocation, dropLocation);
       const totalWithStop = fromPickup.distance.value + toDrop.distance.value;
       const allowedMargin = 1.5;
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       if (totalWithStop > direct.distance.value * allowedMargin) {
         throw new Error(
           `${stop} must be between pickupLocation and dropLocation`
         );
       }
     };
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     try {
       if (enterFirstStop) await validateIntermediateStop(enterFirstStop);
       if (enterAnotherStop) await validateIntermediateStop(enterAnotherStop);
     } catch (error) {
       return res.status(400).json({ success: false, message: error.message });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     const cabs = await Cab.find({ isDeleted: false });
     if (!cabs || cabs.length === 0) {
       return res
         .status(404)
         .json({ success: false, message: "No cabs available" });
     }
+<<<<<<< HEAD
+
+    const fareEstimate = {};
+    const cabOptions = [];
+
+=======
  
     const fareEstimate = {};
     const cabOptions = [];
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     for (const cab of cabs) {
       const perKmOptions = (cab.priceOptions || []).filter(
         (opt) => opt.rateType === "Per KM"
       );
+<<<<<<< HEAD
+
+      if (perKmOptions.length === 0) continue;
+
+      const priceEstimates = [];
+
+=======
  
       if (perKmOptions.length === 0) continue;
  
       const priceEstimates = [];
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       for (const priceOption of perKmOptions) {
         const fare = getFare(totalDistanceMeters, totalDurationSeconds, {
           ...cab.toObject(),
@@ -148,15 +214,25 @@ const oneWayRideBooking = async (req, res) => {
             price: priceOption.price,
           },
         });
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
         priceEstimates.push({
           rateType: priceOption.rateType,
           price: `₹${fare}/-`,
         });
       }
+<<<<<<< HEAD
+
+      fareEstimate[cab.vehicleType] = priceEstimates;
+
+=======
  
       fareEstimate[cab.vehicleType] = priceEstimates;
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       cabOptions.push({
         _id: cab._id,
         image: cab.image,
@@ -166,7 +242,11 @@ const oneWayRideBooking = async (req, res) => {
         duration: calculatedDuration,
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     const rideData = new Ride({
       rideType: "One Way",
       pickups,
@@ -182,9 +262,15 @@ const oneWayRideBooking = async (req, res) => {
       duration: calculatedDuration,
       cabOptions,
     });
+<<<<<<< HEAD
+
+    await rideData.save();
+
+=======
  
     await rideData.save();
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // Send notifications to available drivers
     try {
       const availableDrivers = await DriverAuth.find({ 
@@ -193,7 +279,11 @@ const oneWayRideBooking = async (req, res) => {
         // isDeleted: false,
         // Add any other filters like vehicle type or location if needed
       });
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       const notificationPromises = availableDrivers.map(driver => {
         const notification = new driverNotificationModel({
           driverId: driver._id,
@@ -204,15 +294,25 @@ const oneWayRideBooking = async (req, res) => {
         });
         return notification.save();
       });
+<<<<<<< HEAD
+
+      await Promise.all(notificationPromises);
+
+=======
  
       await Promise.all(notificationPromises);
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       console.log(`Notifications sent to ${availableDrivers.length} drivers`);
     } catch (notificationError) {
       console.error("Driver notification error:", notificationError);
       // Continue even if notifications fail
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     return res.status(201).json({
       success: true,
       message: "One way ride created successfully",
@@ -946,15 +1046,25 @@ const confirmAdvancePayment = async (req, res) => {
  
     // Generate OTP (4 digits)
     const otp = Math.floor(1000 + Math.random() * 9000);
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // Handle cash payment
     if (paymentMethod === "Cash") {
       ride.paymentStatus = "Advance Paid";
       ride.rideStatus = "Ongoing";
       ride.paymentMethod = paymentMethod;
+<<<<<<< HEAD
+
+      await ride.save();
+
+=======
  
       await ride.save();
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       return res.status(200).json({
         success: true,
         message: "Remaining payment confirmed successfully",
@@ -1053,44 +1163,72 @@ const confirmAdvancePayment = async (req, res) => {
     });
   }
 };
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
 const payRemainingPayment = async (req, res) => {
   try {
     const { rideId } = req.params;
     const { paymentMethod } = req.body;
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!rideId) {
       return res.status(400).json({
         success: false,
         message: "Ride ID is required",
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!paymentMethod) {
       return res.status(400).json({
         success: false,
         message: "Payment method is required",
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!["Cash", "Online"].includes(paymentMethod)) {
       return res.status(400).json({
         success: false,
         message: "Invalid payment method. Must be either 'Cash' or 'Online'",
       });
     }
+<<<<<<< HEAD
+
+    const ride = await Ride.findById(rideId)
+      .populate("cabDetails")
+      .populate("user");
+
+=======
  
     const ride = await Ride.findById(rideId)
       .populate("cabDetails")
       .populate("user");
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!ride) {
       return res.status(404).json({
         success: false,
         message: "Ride not found",
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (ride.paymentStatus !== "Advance Paid") {
       return res.status(400).json({
         success: false,
@@ -1098,24 +1236,39 @@ const payRemainingPayment = async (req, res) => {
           "Remaining payment can only be processed after advance is paid",
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     if (!ride.fareEstimate?.pendingAmount) {
       return res.status(400).json({
         success: false,
         message: "Pending amount not found in fare estimate",
       });
     }
+<<<<<<< HEAD
+
+    const pendingAmount = ride.fareEstimate.pendingAmount;
+    const totalAmount = ride.fareEstimate.advanceAmount + pendingAmount;
+
+=======
  
     const pendingAmount = ride.fareEstimate.pendingAmount;
     const totalAmount = ride.fareEstimate.advanceAmount + pendingAmount;
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // If Cash, directly update ride
     if (paymentMethod === "Cash") {
       ride.paymentStatus = "Paid";
       ride.rideStatus = "Completed";
       ride.paymentMethod = paymentMethod;
       await ride.save();
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       return res.status(200).json({
         success: true,
         message: "Remaining cash payment successful. Ride completed.",
@@ -1129,7 +1282,11 @@ const payRemainingPayment = async (req, res) => {
         },
       });
     }
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
     // If Online, generate Razorpay payment link
     if (paymentMethod === "Online") {
       const paymentLink = await razorpay.paymentLink.create({
@@ -1165,7 +1322,11 @@ const payRemainingPayment = async (req, res) => {
           },
         },
       });
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       // Update ride with payment link info (optional)
       ride.paymentLinkFinalId = paymentLink.id;
       ride.paymentLinkFinalStatus = "created";
@@ -1173,7 +1334,11 @@ const payRemainingPayment = async (req, res) => {
       ride.rideStatus = "Completed";
       ride.paymentMethod = paymentMethod;
       await ride.save();
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
       return res.status(200).json({
         success: true,
         message:
@@ -1198,7 +1363,11 @@ const payRemainingPayment = async (req, res) => {
     });
   }
 };
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
 const getRemainingPayment = async (req, res) => {
   try {
     const { payment_link_id, payment_link_status, rideId } = req.query;
@@ -1295,7 +1464,11 @@ const getRemainingPayment = async (req, res) => {
     }
   }
 };
+<<<<<<< HEAD
+
+=======
  
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
 module.exports = {
   oneWayRideBooking,
   rentalOutStationRideBooking,
@@ -1311,4 +1484,8 @@ module.exports = {
   confirmAdvancePayment,
   getRemainingPayment,
   payRemainingPayment,
+<<<<<<< HEAD
 };
+=======
+};
+>>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf

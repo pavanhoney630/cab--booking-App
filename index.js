@@ -35,6 +35,7 @@ const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
 //Driver Import Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
 const driverNotificationRoutes = require("./routes/DriverRoutes/driverNotification.routes");
+const OngoingRideDetails = require("./routes/DriverRoutes/rideDetails.routes")
 
 //User Import Routes
 const userRoutes = require("./routes/userRoutes/user.routes");
@@ -64,6 +65,8 @@ app.use("/api/booking", bookingRoutes);
 //Driver Use Routes
 app.use("/api/driverAuth", driverAuthRoutes);
 app.use("/api/driverNotification", driverNotificationRoutes);
+app.use("/api/ongoingRides", OngoingRideDetails)
+
 
 //User Use Routes
 app.use("/api/user", userRoutes);
