@@ -1,6 +1,33 @@
 const RentalRide = require("../../models/UserModels/ride.model");
 
-// get ride detail
+// Helper: Format createdAt into "14 Jun 2025 11:59 AM" in IST
+const formatDateTimeScreenshotStyle = (isoDate) => {
+  const date = new Date(isoDate);
+
+  // Convert to IST (+5:30)
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const istDate = new Date(date.getTime() + istOffset);
+
+  const optionsDate = {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  };
+
+  const optionsTime = {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  };
+
+  const datePart = istDate.toLocaleDateString("en-GB", optionsDate); // 14 Jun 2025
+  const timePart = istDate.toLocaleTimeString("en-US", optionsTime).replace(/:\d+ /, " "); // 11:59 AM
+
+  return `${datePart} ${timePart}`;
+};
+
 const getOngoingRideDetails = async (req, res) => {
   try {
     const { rideId } = req.params;
@@ -28,36 +55,45 @@ const getOngoingRideDetails = async (req, res) => {
       });
     }
 
-    // Format the response
+    // Determine what location(s) to show
+    let locationDisplay = {};
+    if (ride.rideType === "oneway") {
+      locationDisplay = {
+        pickupLocation: ride.pickupLocation,
+        dropLocation: ride.dropLocation,
+      };
+    } else if (["rental", "OutStation"].includes(ride.rideType)) {
+      locationDisplay = {
+        pickupLocation: ride.pickupLocation,
+      };
+    }
+
     const response = {
       rideDetails: {
         rideType: ride.rideType,
         pickups: ride.pickups,
-        pickupLocation: ride.pickupLocation,
-        dropLocation: ride.dropLocation,
-        stops: [ride.enterFirstStop, ride.enterAnotherStop].filter(Boolean),
-        rideStatus: ride.rideStatus,
-        paymentStatus: ride.paymentStatus,
-        paymentMethod: ride.paymentMethod,
-        distance: ride.distance,
-        duration: ride.duration,
         pickupTime:
-          ride.pickups === "Pickup Later" ? ride.pickupLater.pickupTime : "Now",
+          ride.pickups === "Pickup Later"
+            ? ride.pickupLater.pickupTime
+            : "Now",
         pickupDate:
           ride.pickups === "Pickup Later"
             ? ride.pickupLater.pickupDate
             : new Date().toISOString().split("T")[0],
+        rideStatus: ride.rideStatus,
+        paymentStatus: ride.paymentStatus,
+        paymentMethod: ride.paymentMethod,
+        distance: ride.distance,
+        stops: [ride.enterFirstStop, ride.enterAnotherStop].filter(Boolean),
         userFor: ride.userFor,
         forOthers: ride.userFor === "For Others" ? ride.forOthers : null,
+        createdAtFormatted: formatDateTimeScreenshotStyle(ride.createdAt),
+        ...locationDisplay,
       },
       fareDetails: {
-        baseFare: ride.fareEstimate?.baseFare || 0,
-        discountPercent: ride.fareEstimate?.discountPercent || 0,
-        discountAmount: ride.fareEstimate?.discountAmount || 0,
         totalAmount: ride.fareEstimate?.totalAmount || 0,
         advanceAmount: ride.fareEstimate?.advanceAmount || 0,
         pendingAmount: ride.fareEstimate?.pendingAmount || 0,
-        couponCode: ride.couponCode || null,
       },
       userDetails: ride.user,
       cabDetails: ride.cabDetails,
