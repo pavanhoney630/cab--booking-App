@@ -1,5 +1,5 @@
 const express = require("express");
-const { getOngoingRideDetails } = require("../../controllers/DriverControllers/rideDetails.controller");
+const { getOngoingRideDetails } = require("../../controllers/DriverControllers/getRideDetails.controller");
 const router = express.Router();
 
 
