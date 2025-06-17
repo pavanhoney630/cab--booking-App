@@ -51,13 +51,4 @@ router.get("/getAllValidPackages", getValidPackages);
 router.get("/getRemainingPayment/:rideId", userValidateToken, getRemainingPayment);
 router.post("/payRemainingPayment/:rideId", userValidateToken, payRemainingPayment);
 router.get("/getRideBookingById/:rideId", userValidateToken,  getRideBookingById);
-<<<<<<< HEAD
-
-
-
-=======
- 
- 
- 
->>>>>>> 1a0734e556ac6df9b128d34ead6405a235eee6bf
 module.exports = router;
