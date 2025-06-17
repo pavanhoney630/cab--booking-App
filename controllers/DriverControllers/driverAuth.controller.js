@@ -239,7 +239,7 @@ const getDriverProfile = async (req, res) => {
       return res.status(400).json({ message: "Driver ID is required" });
     }
 
-    const driver = await DriverModel.findById(driverId).select("-otp -otpExpiresAt").lean()
+    const driver = await DriverAuthModel.findById(driverId).select("-otp -otpExpiresAt").lean()
 
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });
@@ -273,7 +273,7 @@ const resendDriverOtp = async (req, res) => {
     if (!mobileNo)
       return res.status(400).json({ message: "Phone number is required" });
 
-    const driver = await DriverModel.findOne({ mobileNo });
+    const driver = await DriverAuthModel.findOne({ mobileNo });
 
     if (!driver) {
       return res.status(404).json({ message: "Driver not found" });

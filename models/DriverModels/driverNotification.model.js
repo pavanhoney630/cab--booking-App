@@ -31,3 +31,4 @@ const driverNotificationSchema = new Schema(
 
 const driverNotificationModel = model("DriverNotification", driverNotificationSchema);
 module.exports = driverNotificationModel;
+ 

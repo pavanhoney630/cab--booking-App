@@ -222,33 +222,42 @@ const getBookingById = async (req, res) => {
 
 // ✅ Update Booking by ID
 const updateBooking = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const updatedBooking = await Booking.findByIdAndUpdate(id, req.body, {
-            new: true,
-            runValidators: true,
-        });
-
-        if (!updatedBooking) {
-            return res.status(404).json({
-                success: false,
-                message: "Booking not found",
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Booking updated successfully",
-            data: updatedBooking,
-        });
-    } catch (error) {
-        console.error("Error updating booking:", error.message);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to update booking",
-            error: error.message,
-        });
+  try {
+    const { id } = req.params;
+ 
+  
+    const {
+      driverName,
+      driverMobileNo,
+      driverEmail,
+      ...filteredBody
+    } = req.body;
+ 
+    const updatedBooking = await Booking.findByIdAndUpdate(id, filteredBody, {
+      new: true,
+      runValidators: true,
+    });
+ 
+    if (!updatedBooking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
     }
+ 
+    return res.status(200).json({
+      success: true,
+      message: "Booking updated successfully",
+      updatedBooking,
+    });
+  } catch (error) {
+    console.error("Error updating booking:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update booking",
+      error: error.message,
+    });
+  }
 };
 
 // ✅ Soft Delete Booking by ID (PUT)

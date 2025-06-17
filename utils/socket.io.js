@@ -1,5 +1,6 @@
 const socketio = require('socket.io');
 const messageModel = require('../models/ChatModel/messages.model');
+const ticketModel = require('../models/AdminModels/ticket.model');
  
  
 let io;
@@ -7,7 +8,7 @@ let io;
 const initializeSocket = (server) => {
   io = socketio(server, {
     cors: {
-      origin: "*",
+      origin: ["http://localhost:5173"],
       methods: ["GET", "POST"],
       
     }
