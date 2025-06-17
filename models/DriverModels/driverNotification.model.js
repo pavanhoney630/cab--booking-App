@@ -28,7 +28,7 @@ const driverNotificationSchema = new Schema(
     },
     { timestamps: true }
 );
- 
+
 const driverNotificationModel = model("DriverNotification", driverNotificationSchema);
 module.exports = driverNotificationModel;
  
