@@ -1,5 +1,5 @@
 const RentalRide = require("../../models/UserModels/ride.model");
-const RideCancellation = require("../../models/DriverModels/rideCancellation.model");
+
 // Format to "09 May 2025 10 AM"
 const formatDateTimeScreenshotStyle = (isoDate) => {
   const date = new Date(isoDate);
