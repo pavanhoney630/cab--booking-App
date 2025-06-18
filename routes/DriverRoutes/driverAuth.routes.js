@@ -8,6 +8,8 @@ const {
   resendDriverOtp,
   updateDriverProfile,
   logout,
+  getAllDriver,
+ 
 } = require("../../controllers/DriverControllers/driverAuth.controller");
 const { upload } = require("../../config/cloudinary");
 const { driverAuthToken } = require("../../middlewares/driver.middleware");
@@ -34,4 +36,6 @@ router.put(
   updateDriverProfile
 );
 router.post("/logout", driverAuthToken, logout);
+router.get("/getAllDriver", getAllDriver);
+
 module.exports = router;

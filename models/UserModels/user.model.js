@@ -19,6 +19,7 @@ const userSchema = new Schema(
         gender: {
             type: String,
             enum: ["Male", "Female", "Others"],
+            default: "",
         },
         email: {
             type: String,
@@ -42,6 +43,11 @@ const userSchema = new Schema(
             type: Boolean,
             default: false,
           },
+          blockedStatus: {
+            type: String,
+            enum: ["Active", "Blocked"],
+            default: "Active",
+          }
     },
     { timestamps: true }
 );
