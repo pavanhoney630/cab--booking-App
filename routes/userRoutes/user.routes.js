@@ -10,7 +10,7 @@ const {
   getAllGenders,
   getAllUser,
   getUserById,
-  editUser,
+  editUserByAdmin,
 } = require("../../controllers/UserController/user.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
 const{ upload} = require("../../config/cloudinary");
@@ -35,7 +35,7 @@ router.post("/logout",userValidateToken, logout);
 
 router.get("/getAllUser", getAllUser);
 router.get("/getUserById/:id", getUserById);
-router.put("/editUser/:id", editUser);
+router.put("/editUser/:id",upload.single("image"), editUserByAdmin);
 
 
 module.exports = router;

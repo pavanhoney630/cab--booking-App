@@ -45,10 +45,12 @@ const favouritePlaceRoutes = require("./routes/userRoutes/favouritePlace.routes"
 const mapRoutes = require("./routes/userRoutes/map.routes");
 const languageRoutes = require("./routes/userRoutes/language.routes");
 const userNotificationRoutes = require("./routes/userRoutes/userNotification.routes");
+const userSupportRoutes = require("./routes/userRoutes/userSupport.routes");
 
 //Chat Import Routes
 const chatRoutes = require("./routes/userRoutes/userChat.routes");
 const driverChatRoutes = require("./routes/DriverRoutes/driverChat.routes");
+const driverSupportRoutes = require("./routes/DriverRoutes/driverSupport.routes");
 
 
 //Admin Use Routes
@@ -65,7 +67,8 @@ app.use("/api/booking", bookingRoutes);
 //Driver Use Routes
 app.use("/api/driverAuth", driverAuthRoutes);
 app.use("/api/driverNotification", driverNotificationRoutes);
-app.use("/api/ongoingRides", OngoingRideDetails)
+app.use("/api/rideDetails", OngoingRideDetails)
+app.use("/api/driverSupport", driverSupportRoutes)
 
 
 //User Use Routes
@@ -76,10 +79,12 @@ app.use("/api/favouritePlace", favouritePlaceRoutes);
 app.use("/api/map", mapRoutes);
 app.use("/api/language", languageRoutes);
 app.use("/api/userNotification", userNotificationRoutes);
+app.use("/api/userSupport", userSupportRoutes);
 
 //Chat Use Routes
 app.use("/api/userChat", chatRoutes);
 app.use("/api/driverChat", driverChatRoutes);
+
 
 // ✅ Create HTTP server
 const server = http.createServer(app);

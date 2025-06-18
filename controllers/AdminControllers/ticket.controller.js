@@ -1,74 +1,34 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
-const { v4: uuidv4 } = require('uuid');
 
+const getAllTickets = async (req, res) => {
+  try {
+    const filters = {};
+    if (req.query.status) filters.status = req.query.status;
+    if (req.query.createdByModel) filters.createdByModel = req.query.createdByModel;
+    if (req.query.ticketId) filters.ticketId = req.query.ticketId;
 
-//✅ Create Ticket
-const createTicket = async (req, res) => {
-    try {
-      const userId = req.user.id;         // Extracted from auth middleware
-      const userType = req.user.role;     // 'Driver' or 'User'
-      const { subject, message } = req.body;
-  
-      if (!subject || !message) {
-        return res.status(400).json({ success: false, message: "Subject and message are required." });
-      }
-  
-      const ticketId = uuidv4(); // Unique ticket ID for reference and socket room
-  
-      const newTicket = new Ticket({
-        ticketId,
-        createdBy: userId,
-        createdByModel: userType,
-        subject,
-        status:'Ongoing',
-      });
-  
-      await newTicket.save();
-  
-      await Ticket.create({
-        ticketId: ticketId,               
-        issue: message,
-        status: 'Ongoing',
-      });
-  
-      return res.status(201).json({ success: true, ticket: newTicket, ticketId });
-    } catch (error) {
-      console.error('Create ticket error:', error);
-      return res.status(500).json({ success: false, error: error.message });
-    }
-  };
-  
-//✅ Get Driver Tickets
-  const getDriverTickets = async (req, res) => {
-    try {
-      const driverId = req.params.driverId;
-      const tickets = await Ticket.find({ createdBy: driverId, createdByModel: 'Driver' }).sort({ createdAt: -1 });
-      return res.status(200).json({ success: true, tickets });
-    } catch (err) {
-      return res.status(500).json({ success: false, error: err.message });
-    }
-  };
-  
-//✅ Get Tickets Messages
-  const getTicketsMessages = async (req, res) => {
-    try {
-      const userId = req.user.id;
-      const userType = req.user.role;
-  
-      const tickets = await Ticket.find({
-        createdBy: userId,
-        createdByModel: userType,
-      }).sort({ createdAt: -1 });
-  
-      return res.status(200).json({ success: true, tickets });
-    } catch (error) {
-      console.error('Get tickets error:', error);
-      return res.status(500).json({ success: false, error: error.message });
-    }
-  };
+    const tickets = await Ticket.find(filters).sort({ createdAt: -1 });
+    res.status(200).json({ success: true, tickets });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const updateTicketStatus = async (req, res) => {
+  try {
+    const { ticketId } = req.params;
+    const { status } = req.body;
+
+    const updated = await Ticket.findOneAndUpdate({ ticketId }, { status }, { new: true });
+    if (!updated) return res.status(404).json({ success: false, message: 'Ticket not found' });
+
+    res.status(200).json({ success: true, ticket: updated });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
 
 module.exports = {
-  createTicket,
-  getDriverTickets,
-  getTicketsMessages,
+  getAllTickets,
+  updateTicketStatus,
 };
