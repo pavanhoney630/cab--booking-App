@@ -418,8 +418,6 @@ const updateDriverProfile = async (req, res) => {
 
 
 
-
-
 //✅ logout
 const logout = async (req, res) => {
   try {
@@ -433,74 +431,7 @@ const logout = async (req, res) => {
   }
 };
 
-//✅get All User
-const getAllDriver = async (req, res) => {
-  try {
-    let {
-      page = 1,
-      limit = 10,
-      sortOrder = "", // 'asc' or 'desc'
-    } = req.query;
 
-    page = parseInt(page);
-    limit = parseInt(limit);
-    const sortCriteria = sortOrder === "asc"
-    ? { fullName: 1 }
-    : sortOrder === "desc"
-    ? { fullName: -1 }
-    : {};
-    
-    const driverAuthFilter = {};
-    const driverAuthData = await DriverAuthModel.find(driverAuthFilter)
-      .select("fullName image email mobileNo")
-      .sort(sortCriteria);
-
-      const driverFilter = {isDeleted:false}
-      const driverData = await DriverModel.find(driverFilter)
-      .select("driverName image email mobileNo")
-      .sort(sortCriteria);
-
-      const combinedDrivers = [
-        ...driverAuthData.map(driver => ({
-          _id: driver._id,
-          name: driver.fullName,
-          email: driver.email,
-          mobileNo: driver.mobileNo,
-          image: driver.image || "",
-          // modelType: "DriverAuth"
-        })),
-        ...driverData.map(driver => ({
-          _id: driver._id,
-          name: driver.driverName,
-          email: driver.email,
-          mobileNo: driver.mobileNo,
-          image: driver.image || "",
-          // modelType: "Driver"
-        })),
-      ];
-      const totalDrivers = combinedDrivers.length;
-      const totalPages = Math.ceil(totalDrivers / limit);
-      const paginatedDrivers = combinedDrivers.slice((page - 1) * limit, page * limit);
-  
-      res.status(200).json({
-        success: true,
-        message: "Drivers fetched from both Driver and DriverAuth models",
-        totalDrivers,
-        totalPages,
-        currentPage: page,
-        previous: page > 1,
-        next: page < totalPages,
-        drivers: paginatedDrivers,
-      });
-
-  } catch (error) {
-    console.error("Get All Users Error:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
 
 
 
@@ -514,6 +445,4 @@ module.exports = {
   resendDriverOtp,
   updateDriverProfile,
   logout,
-  getAllDriver,
-
-};
+}

@@ -1,4 +1,5 @@
 const Driver = require("../../models/AdminModels/driver.model");
+const DriverAuthModel = require("../../models/DriverModels/driverauth.model");
 const mongoose = require("mongoose");
 
 //✅ create or add driver
@@ -145,62 +146,68 @@ const addDriver = async (req, res) => {
 //✅ get All Drivers
 const getAllDrivers = async (req, res) => {
   try {
-    let { page = 1, limit = 10, search = "", sortOrder = "" } = req.query;
+    let {
+      page = 1,
+      limit = 10,
+      sortOrder = "", // 'asc' or 'desc'
+    } = req.query;
+
     page = parseInt(page);
     limit = parseInt(limit);
+    const sortCriteria = sortOrder === "asc"
+    ? { fullName: 1 }
+    : sortOrder === "desc"
+    ? { fullName: -1 }
+    : {};
+    
+    const driverAuthFilter = {};
+    const driverAuthData = await DriverAuthModel.find(driverAuthFilter)
+      .select("fullName image email mobileNo")
+      .sort(sortCriteria);
 
-    // Create a search filter
-    const searchFilter = {
-      isDeleted: false,
-      $or: [
-        { driverName: { $regex: search, $options: "i" } },
-      ],
-    };
+      const driverFilter = {isDeleted:false}
+      const driverData = await Driver.find(driverFilter)
+      .select("driverName image email mobileNo")
+      .sort(sortCriteria);
 
-    const [totalDrivers, drivers] = await Promise.all([
-      Driver.countDocuments(searchFilter),
-      Driver.find(searchFilter)
-        .select("driverName mobileNo email city image")
-        .sort(
-          sortOrder === "asc"
-            ? { driverName: 1 }
-            : sortOrder === "desc"
-            ? { driverName: -1 }
-            : {}
-        )
-        .skip((page - 1) * limit)
-        .limit(limit),
-    ]);
+      const combinedDrivers = [
+        ...driverAuthData.map(driver => ({
+          _id: driver._id,
+          name: driver.fullName,
+          email: driver.email,
+          mobileNo: driver.mobileNo,
+          image: driver.image || "",
+          // modelType: "DriverAuth"
+        })),
+        ...driverData.map(driver => ({
+          _id: driver._id,
+          name: driver.driverName,
+          email: driver.email,
+          mobileNo: driver.mobileNo,
+          image: driver.image || "",
+          // modelType: "Driver"
+        })),
+      ];
+      const totalDrivers = combinedDrivers.length;
+      const totalPages = Math.ceil(totalDrivers / limit);
+      const paginatedDrivers = combinedDrivers.slice((page - 1) * limit, page * limit);
+  
+      res.status(200).json({
+        success: true,
+        message: "Drivers fetched from both Driver and DriverAuth models",
+        totalDrivers,
+        totalPages,
+        currentPage: page,
+        previous: page > 1,
+        next: page < totalPages,
+        drivers: paginatedDrivers,
+      });
 
-    const formattedDrivers = drivers.map(driver => ({
-      id: driver._id,
-      image: driver.image,
-      fullName: driver.driverName,
-      phoneNumber: driver.mobileNo,
-      email: driver.email,
-   
-    }));
-
-    const totalPages = Math.ceil(totalDrivers / limit);
-    const hasPrevious = page > 1;
-    const hasNext = page < totalPages;
-
-    return res.status(200).json({
-      success: true,
-      message: "Drivers fetched successfully",
-      totalDrivers,
-      totalPages,
-      currentPage: page,
-      previous: hasPrevious,
-      next: hasNext,
-      drivers: formattedDrivers,
-    });
   } catch (error) {
-    console.error("Get All Drivers Error:", error);
-    res.status(500).json({
+    console.error("Get All Users Error:", error);
+    return res.status(500).json({
       success: false,
-      message: "Something went wrong while fetching drivers",
-      error: error.message,
+      message: error.message,
     });
   }
 };
@@ -325,37 +332,128 @@ const updateDriverById = async (req, res) => {
 const deleteDriverById = async (req, res) => {
   try {
     const { id } = req.params;
+
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid Driver Id",
+        message: "Invalid Driver ID",
       });
     }
-    const driver = await Driver.findByIdAndUpdate(id, { isDeleted: true });
-    if (!driver) {
+
+    let deletedInDriver = false;
+    let deletedInDriverAuth = false;
+
+    // Try soft-deleting from Driver model
+    const driver = await Driver.findByIdAndUpdate(
+      id,
+      { isDeleted: true },
+      { new: true }
+    );
+    if (driver) {
+      deletedInDriver = true;
+    }
+
+    // Try soft-deleting from DriverAuth model
+    const driverAuth = await DriverAuthModel.findByIdAndUpdate(
+      id,
+      { isDeleted: true },
+      { new: true }
+    );
+    if (driverAuth) {
+      deletedInDriverAuth = true;
+    }
+
+    if (!deletedInDriver && !deletedInDriverAuth) {
       return res.status(404).json({
         success: false,
-        message: "Driver not found",
+        message: "Driver not found in either collection",
       });
     }
+
     return res.status(200).json({
       success: true,
-      message: "Driver deleted successfully",
+      message: `Driver deleted successfully: ${deletedInDriver ? " Driver" : ""}${deletedInDriverAuth ? " DriverAuth" : ""} collection.`,
     });
+
   } catch (error) {
-    console.log(error);
+    console.error("Delete Driver Error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed To Delete Driver By Id",
+      message: "Failed to delete driver by ID",
       error: error.message,
     });
   }
 };
+
+//✅ Block Driver By id
+const blockDriverByAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid driver ID.",
+      });
+    }
+
+    // Try to find in Driver model first
+    let driver = await Driver.findById(id).select("blockedStatus");
+    let modelType = "Driver";
+
+    if (!driver) {
+      // If not found in Driver, try DriverAuth
+      driver = await DriverAuthModel.findById(id).select("blockedStatus fullName");
+      modelType = "DriverAuth";
+    }
+
+    if (!driver) {
+      return res.status(404).json({
+        success: false,
+        message: "Driver not found in either model.",
+      });
+    }
+
+    // Toggle block status
+    const isBlocked = driver.blockedStatus === "Blocked";
+    const newStatus = isBlocked ? "Active" : "Blocked";
+
+    const updatedDriver =
+      modelType === "Driver"
+        ? await Driver.findByIdAndUpdate(
+            id,
+            { blockedStatus: newStatus },
+            { new: true, select: "blockedStatus driverName" }
+          )
+        : await DriverAuthModel.findByIdAndUpdate(
+            id,
+            { blockedStatus: newStatus },
+            { new: true, select: "blockedStatus fullName" }
+          );
+
+    return res.status(200).json({
+      success: true,
+      message: `Driver in ${modelType} has been ${newStatus.toLowerCase()} successfully.`,
+      data: updatedDriver,
+    });
+
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to toggle block status.",
+      error: error.message,
+    });
+  }
+};
+
 
 module.exports = {
   addDriver,
   getAllDrivers,
   getDriverById,
   updateDriverById,
-  deleteDriverById
+  deleteDriverById,
+  blockDriverByAdmin
 };
