@@ -162,12 +162,12 @@ const getAllDrivers = async (req, res) => {
     
     const driverAuthFilter = {};
     const driverAuthData = await DriverAuthModel.find(driverAuthFilter)
-      .select("fullName image email mobileNo")
+      .select("fullName image email mobileNo blockedStatus")
       .sort(sortCriteria);
 
       const driverFilter = {isDeleted:false}
       const driverData = await Driver.find(driverFilter)
-      .select("driverName image email mobileNo")
+      .select("driverName image email mobileNo blockedStatus")
       .sort(sortCriteria);
 
       const combinedDrivers = [
@@ -177,6 +177,7 @@ const getAllDrivers = async (req, res) => {
           email: driver.email,
           mobileNo: driver.mobileNo,
           image: driver.image || "",
+          blockedStatus: driver.blockedStatus,
           // modelType: "DriverAuth"
         })),
         ...driverData.map(driver => ({
@@ -185,6 +186,7 @@ const getAllDrivers = async (req, res) => {
           email: driver.email,
           mobileNo: driver.mobileNo,
           image: driver.image || "",
+          blockedStatus: driver.blockedStatus,
           // modelType: "Driver"
         })),
       ];
@@ -340,39 +342,45 @@ const deleteDriverById = async (req, res) => {
       });
     }
 
+    const driver = await Driver.findById(id);
+    const driverAuth = await DriverAuthModel.findById(id);
+
+    if (!driver && !driverAuth) {
+      return res.status(404).json({
+        success: false,
+        message: "Driver not found in either collection.",
+      });
+    }
+
+    // Check if both are already deleted
+    if (
+      (!driver || driver.isDeleted) &&
+      (!driverAuth || driverAuth.isDeleted)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Driver is already deleted in both collections.",
+      });
+    }
+
     let deletedInDriver = false;
     let deletedInDriverAuth = false;
 
-    // Try soft-deleting from Driver model
-    const driver = await Driver.findByIdAndUpdate(
-      id,
-      { isDeleted: true },
-      { new: true }
-    );
-    if (driver) {
+    if (driver && !driver.isDeleted) {
+      driver.isDeleted = true;
+      await driver.save();
       deletedInDriver = true;
     }
 
-    // Try soft-deleting from DriverAuth model
-    const driverAuth = await DriverAuthModel.findByIdAndUpdate(
-      id,
-      { isDeleted: true },
-      { new: true }
-    );
-    if (driverAuth) {
+    if (driverAuth && !driverAuth.isDeleted) {
+      driverAuth.isDeleted = true;
+      await driverAuth.save();
       deletedInDriverAuth = true;
-    }
-
-    if (!deletedInDriver && !deletedInDriverAuth) {
-      return res.status(404).json({
-        success: false,
-        message: "Driver not found in either collection",
-      });
     }
 
     return res.status(200).json({
       success: true,
-      message: `Driver deleted successfully: ${deletedInDriver ? " Driver" : ""}${deletedInDriverAuth ? " DriverAuth" : ""} collection.`,
+      message: `Driver deleted successfully in:${deletedInDriver ? " Driver" : ""}${deletedInDriverAuth ? " DriverAuth" : ""} collection.`,
     });
 
   } catch (error) {
@@ -434,7 +442,7 @@ const blockDriverByAdmin = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Driver in ${modelType} has been ${newStatus.toLowerCase()} successfully.`,
+      message: `Driver  has been ${newStatus.toLowerCase()} successfully.`,
       data: updatedDriver,
     });
 

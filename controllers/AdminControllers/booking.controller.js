@@ -291,6 +291,67 @@ const deleteBooking = async (req, res) => {
     }
 };
 
+
+// ✅Get All Previous Booking
+const getAllPreviousBooking = async (req, res) => {
+  try {
+    let {
+      page = 1,
+      limit = 10,
+      sortOrder = "desc"  // default is descending
+    } = req.query;
+
+    // Parse to integers
+    page = parseInt(page);
+    limit = parseInt(limit);
+    const skip = (page - 1) * limit;
+
+    // Sort logic
+    const sortOption = sortOrder === "asc" 
+      ? { bookingTime: 1 } 
+      : { bookingTime: -1 };
+
+    // Filter for only active bookings
+    const filter = { isDeleted: false };
+
+    // Fetch paginated data
+    const [totalBookings, bookings] = await Promise.all([
+      Booking.countDocuments(filter),
+      Booking.find(filter)
+        .select("driverName driverMobileNo driverEmail image")
+        .sort(sortOption)
+        .skip(skip)
+        .limit(limit)
+    ]);
+
+    const totalPages = Math.ceil(totalBookings / limit);
+    const hasPrevious = page > 1;
+    const hasNext = page < totalPages;
+
+    return res.status(200).json({
+      success: true,
+      message: "All Previous Bookings fetched successfully",
+      totalBookings,
+      totalPages,
+      currentPage: page,
+      previous: hasPrevious,
+      next: hasNext,
+      bookings
+    });
+
+  } catch (error) {
+    console.error("Error fetching previous bookings:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch previous bookings",
+      error: error.message,
+    });
+  }
+};
+
+
+
+
 // ✅ DropDown API For Booking Type
 const getBookingTypeOptions = (req, res) => {
     try {
@@ -329,4 +390,5 @@ module.exports = {
     deleteBooking,
     getBookingTypeOptions,
     getBookingStatusOptions,
+    getAllPreviousBooking,
 };

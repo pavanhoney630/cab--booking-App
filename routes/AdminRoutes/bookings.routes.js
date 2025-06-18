@@ -8,7 +8,7 @@ const {
     deleteBooking,
     getBookingTypeOptions,
     getBookingStatusOptions,
-
+    getAllPreviousBooking,
 } = require("../../controllers/AdminControllers/booking.controller");
 
 
@@ -20,5 +20,6 @@ router.put("/updateBooking/:id", updateBooking);
 router.put("/deleteBooking/:id", deleteBooking);
 router.get("/getAllBookingTypes", getBookingTypeOptions);
 router.get("/getAllBookingStatus", getBookingStatusOptions);
+router.get("/getAllPreviousBooking", getAllPreviousBooking);
 
 module.exports = router;
