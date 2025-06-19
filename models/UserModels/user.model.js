@@ -24,6 +24,8 @@ const userSchema = new Schema(
         email: {
             type: String,
             default: "",
+            unique: true,
+            match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
         },
         address: {
             type: String,

@@ -2,7 +2,7 @@
 const Booking = require("../../models/AdminModels/bookings.model");
 const AdminDriver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverauth.model");
-
+const mongoose = require("mongoose");
 
 // ✅ Create Booking
 const createBooking = async (req, res) => {
@@ -260,7 +260,7 @@ const updateBooking = async (req, res) => {
   }
 };
 
-// ✅ Soft Delete Booking by ID (PUT)
+// ✅  Delete Booking 
 const deleteBooking = async (req, res) => {
     try {
         const { id } = req.params;
@@ -318,7 +318,8 @@ const getAllPreviousBooking = async (req, res) => {
     const [totalBookings, bookings] = await Promise.all([
       Booking.countDocuments(filter),
       Booking.find(filter)
-        .select("driverName driverMobileNo driverEmail image")
+        .select("driverName driverMobileNo driverEmail")
+        .select("customerName customerMobileNo customerEmail")
         .sort(sortOption)
         .skip(skip)
         .limit(limit)
@@ -350,6 +351,69 @@ const getAllPreviousBooking = async (req, res) => {
 };
 
 
+const getParticularUserBooking = async(req, res) =>{
+  try {
+    
+    const{customerEmail} = req.query;
+
+    const bookings = await Booking.find({
+      customerEmail: customerEmail.toLowerCase(),
+      isDeleted: false,
+    })
+      .sort({ createdAt: -1 });
+
+    if (bookings.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No bookings found for this user",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Bookings for this user retrieved successfully",
+      bookings,
+    });
+  } catch (error) {
+    console.log(error)
+    return res.status(500).json({
+      success:false,
+      message:"Failed to fetch particular user bookings"
+    })
+  }
+}
+
+//✅ Get Previous Booking By DriverID
+const getPreviousBookingById = async (req, res) => {
+  try {
+    const { driverEmail } = req.query;
+
+    const bookings = await Booking.find({
+      driverEmail: driverEmail.toLowerCase(),
+      isDeleted: false,
+    })
+      .sort({ createdAt: -1 });
+
+    if (bookings.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No bookings found for this driver",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Bookings for this driver retrieved successfully",
+      bookings,
+    });
+  } catch (error) {
+    console.error("Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve bookings",
+    });
+  }
+};
 
 
 // ✅ DropDown API For Booking Type
@@ -391,4 +455,6 @@ module.exports = {
     getBookingTypeOptions,
     getBookingStatusOptions,
     getAllPreviousBooking,
+    getPreviousBookingById,
+    getParticularUserBooking
 };

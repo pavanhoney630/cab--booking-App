@@ -21,6 +21,7 @@ const DriverSchema = new mongoose.Schema(
       type: String,
       unique: true,
       required: [true, "Email is Required"],
+      match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
     },
 
     image: { type: String },
