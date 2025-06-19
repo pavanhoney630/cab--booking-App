@@ -49,6 +49,10 @@ const DriverSchema = new mongoose.Schema(
       enum: ["Active", "Blocked"],
       default: "Active",
     },
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

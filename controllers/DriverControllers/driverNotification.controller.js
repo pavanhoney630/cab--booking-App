@@ -14,7 +14,8 @@ const getDriverNotificationCount = async (req, res) => {
         const count = await getUnreadNotificationCount(
             driverNotificationModel,
             req.driver,
-            "driverId"
+            "driverId",
+          
         );
         return res.status(200).json({ success: true, count });
     } catch (error) {
@@ -30,7 +31,8 @@ const getDriverReadNotifications = async (req, res) => {
             driverNotificationModel,
             req.driver,
             true,
-            "driverId"
+            "driverId",
+          
         );
  
         if (notifications.length === 0) {
@@ -53,7 +55,8 @@ const getDriverUnreadNotifications = async (req, res) => {
             driverNotificationModel,
             req.driver,
             false,
-            "driverId"
+            "driverId",
+         
         );
  
         if (notifications.length === 0) {
@@ -78,8 +81,9 @@ const updateDriverStatusOfUnreadNotification = async (req, res) => {
         const result = await updateNotificationStatus(
             driverNotificationModel,
             id,
-            req.branch,
-            "branchAdminId"
+            req.driver,
+            "driverId",
+            "driverAuthId"
         );
  
         if (result.modifiedCount === 0) {

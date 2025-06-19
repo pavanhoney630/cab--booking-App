@@ -162,12 +162,12 @@ const getAllDrivers = async (req, res) => {
     
     const driverAuthFilter = {};
     const driverAuthData = await DriverAuthModel.find(driverAuthFilter)
-      .select("fullName image email mobileNo blockedStatus")
+      .select("fullName image email mobileNo blockedStatus isVerified")
       .sort(sortCriteria);
 
       const driverFilter = {isDeleted:false}
       const driverData = await Driver.find(driverFilter)
-      .select("driverName image email mobileNo blockedStatus")
+      .select("driverName image email mobileNo blockedStatus isVerified")
       .sort(sortCriteria);
 
       const combinedDrivers = [
@@ -178,6 +178,7 @@ const getAllDrivers = async (req, res) => {
           mobileNo: driver.mobileNo,
           image: driver.image || "",
           blockedStatus: driver.blockedStatus,
+          isVerified: driver.isVerified,
           // modelType: "DriverAuth"
         })),
         ...driverData.map(driver => ({
@@ -187,6 +188,7 @@ const getAllDrivers = async (req, res) => {
           mobileNo: driver.mobileNo,
           image: driver.image || "",
           blockedStatus: driver.blockedStatus,
+          isVerified: driver.isVerified,
           // modelType: "Driver"
         })),
       ];
@@ -214,17 +216,28 @@ const getAllDrivers = async (req, res) => {
   }
 };
 
-
-
 //✅ Get Driver By id
 const getDriverById = async(req, res) =>{
   try {
-    const driver = await Driver.findById(req.params.id)
-    res.status(200).json({
-      message: "Driver fetched successfully",
-      data: driver,
-    })
-  } catch (error) {
+      const {id} = req.params
+      let driver = await Driver.findById(id);
+    
+      // If not found, try DriverAuth model
+      if (!driver) {
+        driver = await DriverAuthModel.findById(id);
+      }
+  
+      if (!driver) {
+        return res.status(404).json({
+          message: "Driver not found in either model",
+        });
+      }
+      res.status(200).json({
+        success: true,
+        message: "Driver fetched successfully",
+        driver
+      });
+  }catch(error){
     console.error("Get Driver By Id Error:", error);
     res.status(500).json({
       message: "Something went wrong while fetching driver",
@@ -232,7 +245,6 @@ const getDriverById = async(req, res) =>{
     })
   }
 }
-
 
 //✅update driver By Id
 const updateDriverById = async (req, res) => {

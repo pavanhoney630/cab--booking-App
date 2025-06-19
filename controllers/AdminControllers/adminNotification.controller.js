@@ -31,7 +31,7 @@ const userTypeMap = {
   All: {
     models: [
       { model: userModel, notificationModel: userNotificationModel, key: 'userId' },
-      { model: driverModel, notificationModel: driverNotificationModel, key: 'driverId' }
+      { model: driverModel, notificationModel: driverNotificationModel, key: 'driverId' },
     ]
   }
 
