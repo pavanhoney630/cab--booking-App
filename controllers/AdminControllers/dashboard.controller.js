@@ -167,38 +167,104 @@ const getBookingOverview = async (req, res) => {
   //✅ Get Income Overview
   const getIncomeOverview = async (req, res) => {
     try {
-      const { timeFrame } = req.query; // timeFrame: week, month, year
+      const { weeksAgo } = req.query;
+      const offset = parseInt(weeksAgo) || 0;
   
       const now = new Date();
-      let start;
+      
+      // Get current day of week (0 = Sunday, 6 = Saturday)
+      const currentDay = now.getDay();
   
-      if (timeFrame === "week") {
-        start = new Date(now.setDate(now.getDate() - 7));
-      } else if (timeFrame === "month") {
-        start = new Date(now.getFullYear(), now.getMonth(), 1);
-      } else {
-        // default to year if timeFrame is "year" or missing/invalid
-        start = new Date(now.getFullYear(), 0, 1);
-      }
+      // Set to last Sunday
+      const endOfWeek = new Date(now);
+      endOfWeek.setDate(endOfWeek.getDate() - currentDay - (7 * offset) + 6); // Saturday
+      endOfWeek.setHours(23, 59, 59, 999);
+  
+      const startOfWeek = new Date(endOfWeek);
+      startOfWeek.setDate(endOfWeek.getDate() - 6); // Sunday
+      startOfWeek.setHours(0, 0, 0, 0);
   
       const income = await Booking.aggregate([
         {
           $match: {
-            bookingTime: { $gte: start },
+            createdAt: { $gte: startOfWeek, $lte: endOfWeek },
             bookingStatus: "Dropped"
           }
         },
         {
           $group: {
-            _id: null,
+            _id: { $dayOfWeek: "$createdAt" }, // 1 (Sunday) to 7 (Saturday)
             totalIncome: { $sum: "$amount" }
           }
+        },
+        {
+          $sort: { "_id": 1 } // sort by weekday
         }
       ]);
   
-      res.json({ timeFrame, totalIncome: income[0]?.totalIncome || 0 });
+      // Map MongoDB's 1-7 dayOfWeek to readable names
+      const daysMap = {
+        1: "Sunday",
+        2: "Monday",
+        3: "Tuesday",
+        4: "Wednesday",
+        5: "Thursday",
+        6: "Friday",
+        7: "Saturday"
+      };
+  
+      const result = Array.from({ length: 7 }, (_, i) => ({
+        day: daysMap[i + 1],
+        totalIncome: income.find(e => e._id === i + 1)?.totalIncome || 0
+      }));
+  
+      return res.status(200).json({
+        IncomeOverview: result
+      });
+  
     } catch (err) {
-      res.status(500).json({ message: 'Failed to fetch income', error: err.message });
+      return res.status(500).json({
+        message: 'Failed to fetch income',
+        error: err.message
+      });
+    }
+  };
+  
+  
+
+  //✅ Dropdown Api For Year
+  const getYearDropdownData = async (req, res) => {
+    try {
+      const bookings = await Booking.find().select("createdAt");
+  
+      if (!bookings.length) {
+        return res.status(404).json({
+          success: false,
+          message: "No orders found",
+        });
+      }
+  
+      const yearsSet = new Set();
+      bookings.forEach((order) => {
+        const year = new Date(order.createdAt).getFullYear();
+        yearsSet.add(year);
+      });
+  
+      const years = Array.from(yearsSet).sort((a, b) => b - a); 
+  
+      return res.status(200).json({
+        success: true,
+        message: "Years fetched successfully",
+        years,
+      });
+  
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({
+        success: false,
+        message: "Internal Server Error",
+        error: error.message,
+      });
     }
   };
   
@@ -210,6 +276,7 @@ module.exports = {
     getTotalCancelledBookingCount,
     getIncomeOverview,
     getBookingOverview,
+    getYearDropdownData,
 };
 
 
