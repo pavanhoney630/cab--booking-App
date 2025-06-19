@@ -21,6 +21,7 @@ const offerRoutes = require("./routes/AdminRoutes/offer.routes");
 const notificationRoutes = require("./routes/AdminRoutes/adminNotification.routes");
 const ticketRoutes = require("./routes/AdminRoutes/ticket.routes");
 const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
+const dashboardRoutes = require("./routes/AdminRoutes/dashboard.routes");
 
 // Driver Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -51,6 +52,7 @@ app.use("/api/offer", offerRoutes);
 app.use("/api/notification", notificationRoutes);
 app.use("/api/ticket", ticketRoutes);
 app.use("/api/booking", bookingRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 // Driver
 app.use("/api/driverAuth", driverAuthRoutes);

@@ -189,31 +189,31 @@ const oneWayRideBooking = async (req, res) => {
     await rideData.save();
 
     // Send notifications to available drivers
-    try {
-      const availableDrivers = await DriverAuth.find({
-        // isAvailable: true,
-        isVerified: true,
-        // isDeleted: false,
-        // Add any other filters like vehicle type or location if needed
-      });
-      const notificationPromises = availableDrivers.map(driver => {
-        const notification = new driverNotificationModel({
-          driverId: driver._id,
-          fullName: req.user.fullName || "Customer",
-          title: "New Ride Request",
-          message: `New one-way ride from ${pickupLocation} to ${dropLocation} (${calculatedDistance} km)`,
-          isRead: false
-        });
-        return notification.save();
-      });
+    // try {
+    //   const availableDrivers = await DriverAuth.find({
+    //     // isAvailable: true,
+    //     isVerified: true,
+    //     // isDeleted: false,
+    //     // Add any other filters like vehicle type or location if needed
+    //   });
+    //   const notificationPromises = availableDrivers.map(driver => {
+    //     const notification = new driverNotificationModel({
+    //       driverId: driver._id,
+    //       fullName: req.user.fullName || "Customer",
+    //       title: "New Ride Request",
+    //       message: `New one-way ride from ${pickupLocation} to ${dropLocation} (${calculatedDistance} km)`,
+    //       isRead: false
+    //     });
+    //     return notification.save();
+    //   });
 
-      await Promise.all(notificationPromises);
+    //   await Promise.all(notificationPromises);
 
-      console.log(`Notifications sent to ${availableDrivers.length} drivers`);
-    } catch (notificationError) {
-      console.error("Driver notification error:", notificationError);
-      // Continue even if notifications fail
-    }
+    //   console.log(`Notifications sent to ${availableDrivers.length} drivers`);
+    // } catch (notificationError) {
+    //   console.error("Driver notification error:", notificationError);
+    //   // Continue even if notifications fail
+    // }
     return res.status(201).json({
       success: true,
       message: "One way ride created successfully",
