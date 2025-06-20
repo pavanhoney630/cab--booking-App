@@ -43,7 +43,7 @@ const addNewVehicleType = async(req, res) =>{
 
 const getAllVehicleType = async(req, res) => {
     try {
-        const vehicles = await newVehicles.find().select("vehicleType image").sort({ createdAt: -1 });
+        const vehicles = await newVehicles.find().select("vehicleType image -_id").sort({ createdAt: -1 });
         return res.status(200).json({
             success: true,
             message: "All vehicle types fetched successfully",
