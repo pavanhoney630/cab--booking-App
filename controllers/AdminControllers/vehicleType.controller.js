@@ -1,6 +1,6 @@
 const newVehicles = require("../../models/AdminModels/vehicleType.model");
 
-
+//✅ Add New Vehicle Type
 const addNewVehicleType = async(req, res) =>{
     try {
         const { vehicleType } = req.body;
@@ -41,6 +41,7 @@ const addNewVehicleType = async(req, res) =>{
 }
 
 
+//✅ Get All Vehicle Type
 const getAllVehicleType = async(req, res) => {
     try {
         const vehicles = await newVehicles.find().select("vehicleType image -_id").sort({ createdAt: -1 });
