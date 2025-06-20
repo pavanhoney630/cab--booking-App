@@ -36,6 +36,7 @@ const favouritePlaceRoutes = require("./routes/userRoutes/favouritePlace.routes"
 const mapRoutes = require("./routes/userRoutes/map.routes");
 const languageRoutes = require("./routes/userRoutes/language.routes");
 const userNotificationRoutes = require("./routes/userRoutes/userNotification.routes");
+const rideHistoryRoutes = require("./routes/userRoutes/rideDetailsHistory.routes");
 
 // Chat Routes
 const chatRoutes = require("./routes/userRoutes/userChat.routes");
@@ -67,6 +68,7 @@ app.use("/api/favouritePlace", favouritePlaceRoutes);
 app.use("/api/map", mapRoutes);
 app.use("/api/language", languageRoutes);
 app.use("/api/userNotification", userNotificationRoutes);
+app.use("/api", rideHistoryRoutes);
 
 // Chat
 app.use("/api/userChat", chatRoutes);

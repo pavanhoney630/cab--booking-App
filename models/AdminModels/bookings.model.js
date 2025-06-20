@@ -82,7 +82,8 @@ const bookingSchema = new mongoose.Schema(
     // 📌 New Fields from Bookings List
     bookingType: {
       type: String,
-      enum: ["Online Booking", "Advance Booking"]
+      enum: ["Online Booking", "Advance Booking"],
+      default: "Advance Booking",
     },
     bookingTime: {
       type: String, // or use Date with time-only formatting if you want proper time logic

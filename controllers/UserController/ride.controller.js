@@ -2,8 +2,6 @@ const Ride = require("../../models/UserModels/ride.model");
 const { getFare } = require("../../services/map.services");
 const { getDistanceTime } = require("../../services/map.services");
 const Cab = require("../../models/AdminModels/cab.model");
-const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
-const DriverAuth = require("../../models/DriverModels/driverauth.model")
 const offerModel = require("../../models/AdminModels/offer.model");
 const Razorpay = require("razorpay");
 const razorpay = new Razorpay({
@@ -35,6 +33,7 @@ const oneWayRideBooking = async (req, res) => {
       dropLocation,
       enterFirstStop,
       enterAnotherStop,
+      bookingType,
     } = req.body;
 
     const validPickups = ["Pickup Now", "Pickup Later"];
@@ -184,6 +183,7 @@ const oneWayRideBooking = async (req, res) => {
       distance: calculatedDistance,
       duration: calculatedDuration,
       cabOptions,
+      bookingType,
     });
 
     await rideData.save();
@@ -224,6 +224,7 @@ const oneWayRideBooking = async (req, res) => {
         userFor,
         pickupLocation,
         dropLocation,
+        bookingType: rideData.bookingType,
         ...(enterFirstStop && { enterFirstStop }),
         ...(enterAnotherStop && { enterAnotherStop }),
         fareEstimate,
@@ -256,6 +257,7 @@ const rentalOutStationRideBooking = async (req, res) => {
       forOthers,
       pickupLocation,
       selectedPackage,
+      bookingType,
     } = req.body;
 
     const validRideTypes = ["Rental", "OutStation"];
@@ -417,6 +419,7 @@ const rentalOutStationRideBooking = async (req, res) => {
       duration: calculatedDuration,
       fareEstimate,
       cabOptions,
+      bookingType,
     });
 
     await newRide.save();
@@ -431,6 +434,7 @@ const rentalOutStationRideBooking = async (req, res) => {
         forOthers,
         user: req.user._id,
         pickupLocation,
+        bookingType: newRide.bookingType,
         selectedPackage,
         distance: `${calculatedDistance} km`,
         duration: calculatedDuration,
@@ -458,7 +462,8 @@ const getAvailableCabsWithFare = async (req, res) => {
 
     const rides = await Ride.find({ user: userId }).select(
       "fareEstimate rideStatus distance duration"
-    );
+    )
+    .sort({ createdAt: -1 });
 
     const formattedRides = await Promise.all(
       rides.map(async (ride) => {
@@ -476,7 +481,18 @@ const getAvailableCabsWithFare = async (req, res) => {
           .select("_id image vehicleType priceOptions")
           .lean();
 
-        // 3. Format distance
+        // 3. Merge fareEstimate price into each cab
+        const enrichedCabs = cabs.map((cab) => {
+          const cabPrice = ride.fareEstimate[cab.vehicleType] || [];
+          return {
+            _id: cab._id,
+            vehicleType: cab.vehicleType,
+            image: cab.image,
+            price: cabPrice,  // Add corresponding price here
+          };
+        });
+
+        // 4. Format distance
         let formattedDistance = "0 Km";
         if (ride.distance !== undefined && ride.distance !== null) {
           if (typeof ride.distance === "number") {
@@ -489,7 +505,7 @@ const getAvailableCabsWithFare = async (req, res) => {
           }
         }
 
-        // 4. Format duration
+        // 5. Format duration
         let formattedDuration = "0 hour";
         if (ride.duration) {
           if (typeof ride.duration === "string") {
@@ -505,18 +521,9 @@ const getAvailableCabsWithFare = async (req, res) => {
 
         return {
           rideId: ride._id,
-          cab: cabs, // Now an array of all matching cab types
+          cab: enrichedCabs,  // Now includes price field inside each cab
           distance: formattedDistance,
           duration: formattedDuration,
-
-          price: (() => {
-            const price = {};
-            vehicleTypes.forEach((key) => {
-              price[key] = ride.fareEstimate[key];
-            });
-            return price;
-          })(),
-          rideStatus: "Pending",
         };
       })
     );
@@ -535,6 +542,7 @@ const getAvailableCabsWithFare = async (req, res) => {
     });
   }
 };
+
 
 //✅ Confirm Ride Booking
 const confirmRideBooking = async (req, res) => {
@@ -875,6 +883,7 @@ const getValidPackages = (req, res) => {
   res.status(200).json({ success: true, options });
 };
 
+//✅ Confirm Advance Payment
 const confirmAdvancePayment = async (req, res) => {
   try {
     const { rideId } = req.params;
@@ -1055,7 +1064,7 @@ const confirmAdvancePayment = async (req, res) => {
   }
 };
 
-// Pay remaining payment
+//✅ Pay remaining payment
 const payRemainingPayment = async (req, res) => {
   try {
     const { rideId } = req.params;

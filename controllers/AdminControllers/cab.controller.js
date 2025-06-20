@@ -217,6 +217,7 @@ const getAllCabs = async (req, res) => {
         { vehicleType: { $regex: search, $options: "i" } },
         { vehicleNo: { $regex: search, $options: "i" } },
         { tagLine: { $regex: search, $options: "i" } },
+        { driverName: { $regex: search, $options: "i" } },
       ],
     };
 

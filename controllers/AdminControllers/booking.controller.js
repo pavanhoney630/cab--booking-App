@@ -2,7 +2,7 @@
 const Booking = require("../../models/AdminModels/bookings.model");
 const AdminDriver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverauth.model");
-const mongoose = require("mongoose");
+
 
 // ✅ Create Booking
 const createBooking = async (req, res) => {
@@ -41,6 +41,7 @@ const createBooking = async (req, res) => {
           mobileNo: driverMobileNo,
           email: driverEmail,
           isDeleted: false,
+          isVerified: true,
         })) ||
         (await DriverAuth.findOne({
           fullName: driverName,
@@ -48,6 +49,7 @@ const createBooking = async (req, res) => {
           email: driverEmail,
           isVerified: true,
         }));
+        console.log(driverExists);
   
       if (!driverExists) {
         return res.status(400).json({

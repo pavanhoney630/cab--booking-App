@@ -119,6 +119,10 @@ const rentalRideSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       // required: true,
     },
+    bookingType: {
+      type: String,
+      default: "Online Booking",
+    },
     couponCode: {
       type: String,
       ref: "ReferEarn",
