@@ -136,6 +136,15 @@ const rentalRideSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    adminDriver: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Driver",
+    },
+    authDriver: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "DriverAuth",
+    },
+    
   },
   { timestamps: true }
 );

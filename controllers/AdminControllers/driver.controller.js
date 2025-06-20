@@ -1,5 +1,7 @@
 const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuthModel = require("../../models/DriverModels/driverauth.model");
+// const BookingModel = require("../../models/AdminModels/bookings.model");
+const RideModel = require("../../models/UserModels/ride.model");
 const mongoose = require("mongoose");
 
 //✅ create or add driver
@@ -150,25 +152,43 @@ const getAllDrivers = async (req, res) => {
       page = 1,
       limit = 10,
       sortOrder = "", // 'asc' or 'desc'
+      search = "",
     } = req.query;
 
     page = parseInt(page);
     limit = parseInt(limit);
-    const sortCriteria = sortOrder === "asc"
-    ? { fullName: 1 }
-    : sortOrder === "desc"
-    ? { fullName: -1 }
-    : {};
-    
-    const driverAuthFilter = {};
-    const driverAuthData = await DriverAuthModel.find(driverAuthFilter)
-      .select("fullName image email mobileNo blockedStatus isVerified")
-      .sort(sortCriteria);
 
-      const driverFilter = {isDeleted:false}
-      const driverData = await Driver.find(driverFilter)
+    const defaultSort = { createdAt: -1 };
+
+    const searchFilter = search
+  ? {
+      $or: [
+        { fullName: { $regex: search, $options: "i" } },
+        { email: { $regex: String(search), $options: "i" } },
+        { mobileNo: !isNaN(search) ? parseInt(search) : null },
+        { driverName: { $regex: search, $options: "i" } },
+      ].filter(Boolean), // removes null if mobileNo not valid number
+    }
+  : {};
+
+
+
+   
+    
+    const driverAuthData = await DriverAuthModel.find({
+      isDeleted: false,
+      ...searchFilter,
+    })
+      .select("fullName image email mobileNo blockedStatus isVerified")
+      .sort(defaultSort);
+
+    // Query Driver model with isDeleted:false + search filter
+    const driverData = await Driver.find({
+      isDeleted: false,
+      ...searchFilter,
+    })
       .select("driverName image email mobileNo blockedStatus isVerified")
-      .sort(sortCriteria);
+      .sort(defaultSort);
 
       const combinedDrivers = [
         ...driverAuthData.map(driver => ({
@@ -192,6 +212,17 @@ const getAllDrivers = async (req, res) => {
           // modelType: "Driver"
         })),
       ];
+
+      
+    // ✅ Sort after combining
+      if (sortOrder === "asc") {
+        combinedDrivers.sort((a, b) => a.name.localeCompare(b.name));
+      } else if (sortOrder === "desc") {
+        combinedDrivers.sort((a, b) => b.name.localeCompare(a.name));
+      } else {
+        combinedDrivers.sort((a, b) => b.createdAt - a.createdAt);
+      }
+
       const totalDrivers = combinedDrivers.length;
       const totalPages = Math.ceil(totalDrivers / limit);
       const paginatedDrivers = combinedDrivers.slice((page - 1) * limit, page * limit);
@@ -468,6 +499,44 @@ const blockDriverByAdmin = async (req, res) => {
   }
 };
 
+const getDriverRideHistory = async (req, res) => {
+  try {
+    const { driverType } = req.driver; // Assume middleware sets this
+    const driverId = req.driver._id;
+
+    if (!driverId || !["admin", "auth"].includes(driverType)) {
+      return res.status(400).json({ message: "Invalid or missing driver info" });
+    }
+
+    let filter = {};
+
+    if (driverType === "admin") {
+      filter.adminDriver = driverId;
+    } else if (driverType === "auth") {
+      filter.authDriver = driverId;
+    }
+
+    const rides = await RentalRide.find(filter)
+      .sort({ createdAt: -1 })
+      .populate(driverType === "admin" ? "adminDriver" : "authDriver")
+      .populate("user", "name email")
+      .lean();
+
+    const rideHistory = rides.map((ride, index) => ({
+      date: new Date(ride.createdAt).toLocaleDateString("en-GB"),
+      customerName: ride.user?.name || "N/A",
+      time: ride.pickupLater?.pickupTime || "Now",
+      totalPrice: `₹${ride.fareEstimate?.total || 0} (${ride.paymentMethod})`,
+      pickupAddress: ride.pickupLocation,
+      dropAddress: ride.dropLocation || "N/A",
+    }));
+
+    return res.status(200).json({ success: true, data: rideHistory });
+  } catch (error) {
+    console.error("Error fetching ride history:", error);
+    return res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
 
 module.exports = {
   addDriver,
@@ -475,5 +544,6 @@ module.exports = {
   getDriverById,
   updateDriverById,
   deleteDriverById,
-  blockDriverByAdmin
+  blockDriverByAdmin,
+  getDriverRideHistory
 };

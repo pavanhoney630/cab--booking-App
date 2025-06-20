@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
-const { addDriver, getAllDrivers, getDriverById, updateDriverById, deleteDriverById, blockDriverByAdmin } = require("../../controllers/AdminControllers/driver.controller");
+const { addDriver, getAllDrivers, getDriverById, updateDriverById, deleteDriverById, blockDriverByAdmin, getDriverRideHistory } = require("../../controllers/AdminControllers/driver.controller");
 const { upload } = require("../../config/cloudinary");
+const { driverAuthToken } = require("../../middlewares/driver.middleware");
 
 //✅ Driver Routes
 router.post(
@@ -30,4 +31,5 @@ router.put("/updateDriverById/:id",
    updateDriverById);
 router.put("/deleteDriverById/:id", deleteDriverById);
 router.put("/blockDriverById/:id", blockDriverByAdmin);
+router.get("/getDriverRideHistory", driverAuthToken, getDriverRideHistory);
 module.exports = router;
