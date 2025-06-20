@@ -14,7 +14,7 @@ const storage = new CloudinaryStorage({
   params: async (req, file) => {
     const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
 
-    const imageFormats = ["png", "jpg", "jpeg", "webp"];
+    const imageFormats = ["png", "jpg", "jpeg", "webp", "svg", "avif"];
     const videoFormats = ["mp4", "mov", "avi", "mkv"];
     const documentFormats = ["pdf", "doc", "docx", "xls", "xlsx"];
 

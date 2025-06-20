@@ -160,49 +160,6 @@ const addCab = async (req, res) => {
 
 
 
-//✅ Vehicle Type With Image
-const vehicleImages = {
-  Auto: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/istockphoto-1414019690-612x612_ae8spg.jpg",
-  Bike: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624125/raider-125-right-side-view-20_ei84nh.avif",
-  HatchBack: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/profile1744785602_qf98co.avif",
-  Sedan: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749542283/Cab_Booking/1749542281832-honda_civic_type_r_limited_edition_2020_4k_8k.jpg.jpg",
-  SUV: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/xuv700-exterior-right-front-three-quarter-4_excwo0.avif",
-  MPV: "https://res.cloudinary.com/dnp4lqlux/image/upload/v1749624068/BYD-eMax-7-081020241821_hmfp1f.avif",
- 
-};
-
-
-const getVehicleTypeWithImage = async (req, res) => {
-  try {
-    const { vehicleType} = req.query;
-
-    if (!vehicleType) {
-      return res.status(400).json({
-        success: false,
-        message: "VehicleType is required",
-      });
-    }
-
-  
-
-    const imageUrl = vehicleImages[vehicleType] || null;
-
-    return res.status(200).json({
-      success: true,
-      vehicleType,
-      image: imageUrl,
-    });
-  } catch (error) {
-    console.error("Error in getDefaultPrice:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed To Fetch Default Price,Image ",
-      error: error.message,
-    });
-  }
-};
-
-
 //✅ Get All Cabs
 const getAllCabs = async (req, res) => {
   try {
@@ -496,7 +453,6 @@ const getRateTypeOptions = (req, res) => {
 
 module.exports = {
   addCab,
-  getVehicleTypeWithImage,
   getAllCabs,
   getCabById,
   updateCabById,

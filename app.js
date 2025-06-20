@@ -22,6 +22,7 @@ const notificationRoutes = require("./routes/AdminRoutes/adminNotification.route
 const ticketRoutes = require("./routes/AdminRoutes/ticket.routes");
 const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
 const dashboardRoutes = require("./routes/AdminRoutes/dashboard.routes");
+const vehicleTypeRoutes = require("./routes/AdminRoutes/vehicleType.routes");
 
 // Driver Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -42,8 +43,7 @@ const rideHistoryRoutes = require("./routes/userRoutes/rideDetailsHistory.routes
 const chatRoutes = require("./routes/userRoutes/userChat.routes");
 const driverChatRoutes = require("./routes/DriverRoutes/driverChat.routes");
 
-// ✅ Use Routes
-// Admin
+//✅ Admin 
 app.use("/api/admin", adminRoutes);
 app.use("/api", settingsRoutes);
 app.use("/api/driver", driverRoutes);
@@ -54,6 +54,7 @@ app.use("/api/notification", notificationRoutes);
 app.use("/api/ticket", ticketRoutes);
 app.use("/api/booking", bookingRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/vehicleType", vehicleTypeRoutes);
 
 // Driver
 app.use("/api/driverAuth", driverAuthRoutes);
