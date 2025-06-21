@@ -12,7 +12,6 @@ const {
   getAvailableCabsWithFare,
   confirmRideBooking,
   confirmAdvancePayment,
-  verifyAdvancePayment,
   getRemainingPayment,
   payRemainingPayment,
   getRideBookingById,

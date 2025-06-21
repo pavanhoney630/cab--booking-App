@@ -683,55 +683,7 @@ const confirmRideBooking = async (req, res) => {
   }
 };
 
-const cancleRideBooking = async (req, res) => {
-  try {
-    const { rideId } = req.params;
-    const { cancelReason } = req.body;
 
-    const validReasons = ["Plan Change", "High Price", "Others"];
-    if (!cancelReason || !validReasons.includes(cancelReason)) {
-      return res.status(400).json({
-        success: false,
-        message: `Cancel reason is required and must be one of: ${validReasons.join(
-          ", "
-        )}`,
-      });
-    }
-
-    if (cancelReason === "Others") {
-      const { OtherReason } = req.body;
-      if (!OtherReason) {
-        return res.status(400).json({
-          success: false,
-          message: "Other reason is required",
-        });
-      }
-    }
-    if (!rideId) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Ride ID is required" });
-    }
-    const ride = await Ride.findById(rideId);
-    if (!ride) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Ride not found" });
-    }
-    ride.rideStatus = "Cancelled";
-    await ride.save();
-    return res
-      .status(200)
-      .json({ success: true, message: "Ride cancelled successfully" });
-  } catch (error) {
-    console.error("Cancel Ride Booking Error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to cancel ride booking",
-      error: error.message,
-    });
-  }
-};
 
 //✅ Get All Rides
 const getAllRidesBooking = async (req, res) => {
@@ -1337,7 +1289,6 @@ module.exports = {
   rentalOutStationRideBooking,
   getAvailableCabsWithFare,
   confirmRideBooking,
-  cancleRideBooking,
   getAllRidesBooking,
   getRideBookingById,
   getUserForOptions,
