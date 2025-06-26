@@ -12,7 +12,8 @@ const {
   getUserById,
   editUserByAdmin,
   deleteUserByAdmin,
-  blockUserByAdmin
+  blockUserByAdmin,
+  getAllUsersForDropdown,
 } = require("../../controllers/UserController/user.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
 const{ upload} = require("../../config/cloudinary");
@@ -40,5 +41,7 @@ router.get("/getUserById/:id", getUserById);
 router.put("/editUser/:id",upload.single("image"), editUserByAdmin);
 router.put("/blockUser/:id", blockUserByAdmin);
 router.put("/deleteUser/:id", deleteUserByAdmin);
+router.get("/getAllUsersForDropdown", getAllUsersForDropdown);
+
 
 module.exports = router;

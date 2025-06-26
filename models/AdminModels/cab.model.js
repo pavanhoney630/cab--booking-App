@@ -4,15 +4,6 @@ const cabSchema = new mongoose.Schema(
   {
     vehicleType: {
       type: String,
-      enum: [
-        "Auto",
-        "Bike",
-        "HatchBack",
-        "Sedan",
-        "SUV",
-        "MPV",
-        "Taxi",
-      ],
       required: [true, "Vehicle type is required"],
     },
 
@@ -32,21 +23,21 @@ const cabSchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
     },
-    driverName: {
+    vehicleVariant: {
       type: String,
       required: true,
       trim: true,
     },
-    address: {
-      type: String,
-      required: [true, "Address is required"],
-      trim: true,
-    },
-    mobile: {
-      type: String,
-      required: [true, "Mobile number is required"],
-      match: [/^[0-9]{10}$/, "Mobile number must be 10 digits"],
-    },
+    // address: {
+    //   type: String,
+    //   required: [true, "Address is required"],
+    //   trim: true,
+    // },
+    // mobile: {
+    //   type: String,
+    //   required: [true, "Mobile number is required"],
+    //   match: [/^[0-9]{10}$/, "Mobile number must be 10 digits"],
+    // },
     priceOptions: [
       {
         rateType: {

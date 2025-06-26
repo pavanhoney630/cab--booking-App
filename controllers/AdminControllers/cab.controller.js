@@ -1,7 +1,8 @@
 const Cab = require("../../models/AdminModels/cab.model");
 const AdminDriver = require("../../models/AdminModels/driver.model");
 const DriverModel = require("../../models/DriverModels/driverauth.model");
-
+const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
+const vehicleVariantModel = require("../../models/AdminModels/vehicleVariant.model");
 const mongoose = require("mongoose");
 
 //✅ Format service type
@@ -20,9 +21,9 @@ const addCab = async (req, res) => {
       vehicleType,
       tagLine,
       vehicleNo,
-      driverName,
-      address,
-      mobile,
+      vehicleVariant,
+      // address,
+      // mobile,
       price,
       rateType,
       serviceType,
@@ -32,9 +33,9 @@ const addCab = async (req, res) => {
       !vehicleType ||
       !tagLine ||
       !vehicleNo ||
-      !driverName ||
-      !address ||
-      !mobile ||
+      !vehicleVariant ||
+      // !address ||
+      // !mobile ||
       !price ||
       !rateType ||
       !serviceType
@@ -47,6 +48,31 @@ const addCab = async (req, res) => {
 
     vehicleNo = vehicleNo.toUpperCase();
 
+      // Validate vehicleType exists and get its image
+      const vehicleTypeDoc = await vehicleTypeModel.findOne({ vehicleType });
+
+      if (!vehicleTypeDoc) {
+        return res.status(400).json({
+          success: false,
+          message: `Vehicle type '${vehicleType}' is not registered. Please add it first.`,
+        });
+      }
+  
+      const image = vehicleTypeDoc.image;
+
+      const vehicleVariantDoc = await vehicleVariantModel.findOne({
+        vehicleType: vehicleType,
+        variant: vehicleVariant,
+      });
+      
+      if (!vehicleVariantDoc) {
+        return res.status(400).json({
+          success: false,
+          message: `Vehicle variant '${vehicleVariant}' is not registered under vehicle type '${vehicleType}'. Please add it first.`,
+        });
+      }
+      
+      
     const existingCab = await Cab.findOne({ vehicleNo });
 
     if (existingCab) {
@@ -67,67 +93,14 @@ const addCab = async (req, res) => {
       });
     }
 
-    const validTypes = Cab.schema.path("vehicleType").enumValues;
-    if (!validTypes.includes(vehicleType)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid vehicle type",
-      });
-    }
-
-    let driver = await DriverModel.findOne({
-      fullName: { $regex: new RegExp(`^${driverName.trim()}$`, "i") },
-      registrationNo: vehicleNo,
-      mobileNo: parseInt(mobile),
-      driverAddress:address
-    });
-
-    if (!driver) {
-      const selfRegisteredDriver = await DriverModel.findOne({
-        registrationNo: vehicleNo,
-      });
-
-      if (selfRegisteredDriver) {
-        const adminDriver = await AdminDriver.findOne({
-          driverName: { $regex: new RegExp(`^${driverName.trim()}$`, "i") },
-          mobileNo: parseInt(mobile),
-        });
-
-        if (adminDriver) {
-
-          return res.status(400).json({
-            success: false,
-            message: `Vehicle number is already registered by driver: ${selfRegisteredDriver.fullName}`,
-          });
-        }
-      }
-
-      const adminDriver = await AdminDriver.findOne({
-        driverName: { $regex: new RegExp(`^${driverName.trim()}$`, "i") },
-        mobileNo: parseInt(mobile),
-        address:address
-      });
-
-      if (!adminDriver) {
-        return res.status(400).json({
-          success: false,
-          message: "Driver not found with matching name and mobile number and address",
-        });
-      }
-
-      driver = { driverName: adminDriver.driverName };
-    } else {
-      driver = { driverName: driver.fullName };
-    }
-
     const cab = await Cab.create({
       vehicleType,
       tagLine,
       vehicleNo,
-      driverName: driver.driverName,
-      address,
-      mobile,
-      image: req.file?.path || vehicleImages[vehicleType] || "",
+      vehicleVariant,
+      // address,
+    
+      image,
       priceOptions: [{ rateType, price }],
       serviceType: formatServiceType(serviceType),
     });
@@ -141,9 +114,9 @@ const addCab = async (req, res) => {
         vehicleType: cab.vehicleType,
         tagLine: cab.tagLine,
         vehicleNo: cab.vehicleNo,
-        driverName: cab.driverName,
-        address: cab.address,
-        mobile: cab.mobile,
+        vehicleVariant: cab.vehicleVariant,
+        // address: cab.address,
+        // mobile: cab.mobile,
         priceOptions: cab.priceOptions,
         serviceType: cab.serviceType,
       },
@@ -174,7 +147,7 @@ const getAllCabs = async (req, res) => {
         { vehicleType: { $regex: search, $options: "i" } },
         { vehicleNo: { $regex: search, $options: "i" } },
         { tagLine: { $regex: search, $options: "i" } },
-        { driverName: { $regex: search, $options: "i" } },
+        { vehicleVariant: { $regex: search, $options: "i" } },
       ],
     };
 
@@ -182,8 +155,7 @@ const getAllCabs = async (req, res) => {
     const [totalCabs, cabs] = await Promise.all([
       Cab.countDocuments(searchFilter),
       Cab.find(searchFilter)
-        .populate("driverName", "driverName")
-        .select("_id image vehicleType  priceOptions driverName")
+        .select("_id image vehicleType  priceOptions vehicleVariant")
         .sort(
           sortOrder === "asc"
             ? { price: 1 }
@@ -200,7 +172,7 @@ const getAllCabs = async (req, res) => {
       id: cab._id,
       image: cab.image,
       vehicle: cab.vehicleType,
-      driverName: cab.driverName,
+     vehicleVariant: cab.vehicleVariant,
       rate: cab.priceOptions && cab.priceOptions.length > 0 
     ? cab.priceOptions.map((option) => ({
         rateType: option.rateType,
@@ -236,10 +208,7 @@ const getAllCabs = async (req, res) => {
 //✅ Get Cab By Id
 const getCabById = async (req, res) => {
   try {
-    const cab = await Cab.findById(req.params.id).populate(
-      "driverName",
-      "driverName"
-    );
+    const cab = await Cab.findById(req.params.id);
     if (!cab) {
       return res.status(404).json({
         success: false,
@@ -257,16 +226,14 @@ const getCabById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Cab fetched successfully",
+      message: "Cab By Id fetched successfully",
       cab: {
         _id: cab._id,
         image: cab.image,
         vehicleType: cab.vehicleType,
         tagLine: cab.tagLine,
         vehicleNo: cab.vehicleNo,
-        driverName: cab.driverName,
-        address: cab.address,
-        mobile: cab.mobile,
+        vehicleVariant: cab.vehicleVariant,
         prices: cab.priceOptions && cab.priceOptions.length > 0
         ? cab.priceOptions.map((option) => ({
             rateType: option.rateType,
@@ -292,7 +259,6 @@ const getCabById = async (req, res) => {
 };
 
 //✅ Update Cab by Id
-
 const updateCabById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -300,9 +266,7 @@ const updateCabById = async (req, res) => {
       vehicleType,
       tagLine,
       vehicleNo,
-      driverName,
-      address,
-      mobile,
+      vehicleVariant,
       priceOptions,
       serviceType,
     } = req.body;
@@ -335,9 +299,9 @@ const updateCabById = async (req, res) => {
     if (vehicleType) updates.vehicleType = vehicleType;
     if (tagLine) updates.tagLine = tagLine;
     if (vehicleNo) updates.vehicleNo = vehicleNo.toUpperCase().trim();
-    if (driverName) updates.driverName = driverName.trim();
-    if (address) updates.address = address.trim();
-    if (mobile) updates.mobile = mobile;
+    if (vehicleVariant) updates.vehicleVariant = vehicleVariant.trim();
+    // if (address) updates.address = address.trim();
+    // if (mobile) updates.mobile = mobile;
 
     // 🔁 Merge priceOptions
     if (Array.isArray(priceOptions) && priceOptions.length > 0) {
@@ -414,27 +378,6 @@ const deletCabById = async (req, res) => {
   }
 };
 
-//✅DropDown Api For Vehicle Type
-const getVehicleTypeOptions = (req, res) => {
-  try {
-    const options = [
-      "Auto",
-      "Bike",
-      "HatchBack",
-      "Sedan",
-      "SUV",
-      "MPV"
-    ];
-    return res.status(200).json({ success: true, options });
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed To Get Vehicle Type Options",
-      error: error.message,
-    });
-  }
-};
 
 //✅DropDown Api For Rate Type
 const getRateTypeOptions = (req, res) => {
@@ -451,12 +394,15 @@ const getRateTypeOptions = (req, res) => {
   }
 };
 
+
+
+
+
 module.exports = {
   addCab,
   getAllCabs,
   getCabById,
   updateCabById,
   deletCabById,
-  getVehicleTypeOptions,
   getRateTypeOptions,
 };

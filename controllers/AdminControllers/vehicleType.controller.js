@@ -60,43 +60,9 @@ const getAllVehicleType = async(req, res) => {
     }
 }
 
-// const getVehicleTypeWithImage = async (req, res) => {
-//     try {
-//       const { vehicleType } = req.query;
-  
-//       if (!vehicleType) {
-//         return res.status(400).json({
-//           success: false,
-//           message: "VehicleType is required",
-//         });
-//       }
-  
-//       // Look for the vehicleType in DB
-//       const vehicle = await newVehicles.findOne({ vehicleType });
-  
-//       if (!vehicle) {
-//         return res.status(404).json({
-//           success: false,
-//           message: "Vehicle type not found",
-//         });
-//       }
-  
-//       return res.status(200).json({
-//         success: true,
-//         vehicleType: vehicle.vehicleType,
-//         image: vehicle.image,
-//       });
-//     } catch (error) {
-//       console.error("Error in getVehicleTypeWithImage:", error);
-//       return res.status(500).json({
-//         success: false,
-//         message: "Failed to fetch vehicle image",
-//         error: error.message,
-//       });
-//     }
-//   };
+
 module.exports = {
     addNewVehicleType,
     getAllVehicleType,
-    // getVehicleTypeWithImage
+ 
 }

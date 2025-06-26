@@ -8,6 +8,7 @@ const {
   resendDriverOtp,
   updateDriverProfile,
   logout,
+  getDriverAuthDropdown,
  
 } = require("../../controllers/DriverControllers/driverAuth.controller");
 const { upload } = require("../../config/cloudinary");
@@ -35,6 +36,7 @@ router.put(
   updateDriverProfile
 );
 router.post("/logout", driverAuthToken, logout);
+router.get("/getDriverAuthDropdown", getDriverAuthDropdown);
 
 
 module.exports = router;

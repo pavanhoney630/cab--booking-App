@@ -85,8 +85,7 @@ const rentalRideSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["Cash", "Online"],
-      default: "Cash",
+      enum: ["Cash", "Online"]
     },
     paymentStatus: {
       type: String,

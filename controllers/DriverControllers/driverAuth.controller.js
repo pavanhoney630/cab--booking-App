@@ -431,6 +431,66 @@ const logout = async (req, res) => {
   }
 };
 
+//✅ Get Driver Auth Dropdown
+const getDriverAuthDropdown = async (req, res) => {
+  try {
+    const { search } = req.query;
+
+    const searchRegex = search ? new RegExp(search, "i") : null;
+
+    // Build queries
+    const driverAuthQuery = { isVerified: true, isDeleted: false };
+    if (searchRegex) {
+      driverAuthQuery.fullName = { $regex: searchRegex };
+    }
+
+    const adminDriverQuery = { isVerified: true, isDeleted: false };
+    if (searchRegex) {
+      adminDriverQuery.driverName = { $regex: searchRegex };
+    }
+
+    // Fetch both drivers in parallel
+    const [authDrivers, adminDrivers] = await Promise.all([
+      DriverAuthModel.find(driverAuthQuery).select("_id fullName email mobileNo isVerified"),
+      DriverModel.find(adminDriverQuery).select("_id driverName email mobileNo isVerified"),
+    ]);
+
+    // Normalize both results into common format
+    const formattedDrivers = [
+      ...authDrivers.map(driver => ({
+        id: driver._id,
+        name: driver.fullName,
+        email: driver.email,
+        mobileNo: driver.mobileNo || null,
+        isVerified: driver.isVerified,
+        // source: "DriverAuth",
+      })),
+      ...adminDrivers.map(driver => ({
+        id: driver._id,
+        name: driver.driverName,
+        email: driver.email,
+        mobileNo: driver.mobileNo || null,
+        isVerified: driver.isVerified,
+        // source: "Driver",
+      })),
+    ];
+
+    res.status(200).json({
+      success: true,
+      message: "Driver dropdown fetched successfully",
+      drivers: formattedDrivers,
+    });
+  } catch (error) {
+    console.error("Error fetching combined drivers:", error.message);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch combined drivers",
+      error: error.message,
+    });
+  }
+};
+
+ 
 
 
 
@@ -445,4 +505,5 @@ module.exports = {
   resendDriverOtp,
   updateDriverProfile,
   logout,
+  getDriverAuthDropdown,
 }

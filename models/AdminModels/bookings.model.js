@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
  
 const bookingSchema = new mongoose.Schema(
   {
+    bookingId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
     // 📌 Customer Info
     customerName: {
       type: String,
@@ -9,7 +15,7 @@ const bookingSchema = new mongoose.Schema(
       trim: true,
     },
     customerMobileNo: {
-      type: String,
+      type: Number,
       required: true,
       match: [/^[0-9]{10}$/, "Customer contact must be 10 digits"],
     },
@@ -28,7 +34,7 @@ const bookingSchema = new mongoose.Schema(
       trim: true,
     },
     driverMobileNo: {
-      type: String,
+      type: Number,
       required: true,
       match: [/^[0-9]{10}$/, " Contact Number must be 10 digits long"],
     },
@@ -59,26 +65,32 @@ const bookingSchema = new mongoose.Schema(
     typeOfTaxi: {
       type: String,
       required: true,
-      enum: [
-        "Auto",
-        "Bike",
-        "HatchBack",
-        "Sedan",
-        "SUV",
-        "MPV",
-      ],
     },
-    amount: {
-      type: Number,
+    totalAmount: {
+      type: String,
       required: true,
       min: [0, "Amount cannot be negative"],
     },
     modeOfPayment: {
       type: String,
-      enum: ["Cash", "Card", "Online", "UPI"],
+      enum: ["Cash", "Online"]
+    },
+    advancePayment: {
+      type: String,
+      default: "0.0",
+    },
+    advancePaymentDate: {
+      type: String,
       default: "",
     },
- 
+    finalPayment: {
+      type: String,
+      default: "0.0",
+    },
+    finalPaymentDate: {
+      type: String,
+      default: "",
+    },
     // 📌 New Fields from Bookings List
     bookingType: {
       type: String,

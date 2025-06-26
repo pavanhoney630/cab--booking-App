@@ -4,9 +4,7 @@ const {
   addCab,
   getAllCabs,
   getCabById,
-  updateCabById,
   deletCabById,
-  getVehicleTypeOptions,
   getRateTypeOptions,
 } = require("../../controllers/AdminControllers/cab.controller");
 const { upload } = require("../../config/cloudinary");
@@ -14,9 +12,7 @@ const { upload } = require("../../config/cloudinary");
 router.post("/addCab", upload.single("image"), addCab);
 router.get("/getAllCabs", getAllCabs);
 router.get("/getCabById/:id", getCabById);
-router.put("/updateCabById/:id", upload.single("image"), updateCabById);
 router.put("/deleteCabById/:id", deletCabById);
-router.get("/getAllVehicleType", getVehicleTypeOptions);
 router.get("/getAllRateType", getRateTypeOptions);
 
 module.exports = router;
