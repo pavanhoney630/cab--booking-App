@@ -6,7 +6,11 @@ const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 const { generateUniqueBookingId } = require("../../utils/bookingId");
 const userModel = require("../../models/UserModels/user.model");
 const moment = require("moment");
-
+const Razorpay = require("razorpay");
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID || "rzp_live_D3D9CzhhPmwAZe",
+  key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
+});
 
 // ✅ Create Booking
 const createBooking = async (req, res) => {
@@ -33,7 +37,6 @@ const createBooking = async (req, res) => {
       finalPaymentDate,
     } = req.body;
 
-    // Validate & format booking time
     if (!bookingTime || typeof bookingTime !== "string") {
       return res.status(400).json({
         success: false,
@@ -52,7 +55,6 @@ const createBooking = async (req, res) => {
     const formattedBookingTime = moment(fullDateTime, "YYYY-MM-DD hh:mm A").format("hh:mm A");
     const formattedBookingDate = moment(fullDateTime, "YYYY-MM-DD hh:mm A").format("DD-MM-YYYY");
 
-    // Format amount fields
     const formatAmount = (value) => parseFloat(value || 0).toFixed(2);
     totalAmount = formatAmount(totalAmount);
     advancePayment = formatAmount(advancePayment);
@@ -60,7 +62,7 @@ const createBooking = async (req, res) => {
 
     const driverMobileNumber = Number(driverMobileNo);
     const driver = await Driver.findOne({
-      driverName: driverName,
+      driverName,
       mobileNo: driverMobileNumber,
       email: driverEmail,
       isVerified: true,
@@ -106,6 +108,50 @@ const createBooking = async (req, res) => {
 
     const bookingId = await generateUniqueBookingId();
 
+    let paymentLinkUrl = null;
+    let paymentLinkId = null;
+    let otp = null;
+
+    if (modeOfPayment === "Online") {
+      otp = Math.floor(1000 + Math.random() * 9000);
+
+      const paymentLink = await razorpay.paymentLink.create({
+        amount: advancePayment * 100,
+        currency: "INR",
+        accept_partial: false,
+        description: `Advance payment for booking #${bookingId}`,
+        customer: {
+          name: customerName || "Customer",
+          contact: customerMobileNo.toString() || "",
+          email: customerEmail || "",
+        },
+        notes: {
+          bookingId,
+          vehicleType: typeOfTaxi,
+          pickupLocation,
+          otp: otp.toString(),
+        },
+        callback_url: `${process.env.BASE_URL}/api/bookings/payment/verify`,
+        callback_method: "get",
+        options: {
+          checkout: {
+            name: "Taxi Booking",
+            description: `Advance payment for your booking (₹${advancePayment})`,
+            prefill: {
+              contact: customerMobileNo.toString(),
+              email: customerEmail,
+            },
+            theme: {
+              color: "#3399cc",
+            },
+          },
+        },
+      });
+
+      paymentLinkUrl = paymentLink.short_url;
+      paymentLinkId = paymentLink.id;
+    }
+
     const newBooking = await Booking.create({
       bookingId,
       customerName,
@@ -128,13 +174,18 @@ const createBooking = async (req, res) => {
       advancePaymentDate: moment(advancePaymentDate, "DD-MM-YYYY").toDate(),
       finalPayment,
       finalPaymentDate: moment(finalPaymentDate, "DD-MM-YYYY").toDate(),
+      paymentLinkUrl,
+      paymentLinkId,
+      otp,
     });
 
     return res.status(201).json({
       success: true,
       message: "Booking created successfully",
       booking: newBooking,
+      ...(modeOfPayment === "Online" && paymentLinkUrl && { paymentLink: paymentLinkUrl }),
     });
+
   } catch (error) {
     console.error("Error creating booking:", error.message);
     return res.status(500).json({

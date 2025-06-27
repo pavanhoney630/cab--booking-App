@@ -1,4 +1,4 @@
-// index.js
+
 const dotenv = require("dotenv");
 const http = require("http");
 const connectDB = require("./config/db");
