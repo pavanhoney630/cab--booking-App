@@ -8,7 +8,7 @@ const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID || "rzp_live_D3D9CzhhPmwAZe",
   key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
 });
-
+const { generateRideUniqueBookingId } = require("../../utils/bookingId");
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
   const minutes = Math.round(seconds / 60);
@@ -169,7 +169,9 @@ const oneWayRideBooking = async (req, res) => {
       });
     }
 
+    const uniqueRideBookingId = await generateRideUniqueBookingId();
     const rideData = new Ride({
+      rideBookingId: uniqueRideBookingId,
       rideType: "One Way",
       pickups,
       pickupLater: pickups === "Pickup Later" ? pickupLater : undefined,
@@ -188,37 +190,13 @@ const oneWayRideBooking = async (req, res) => {
 
     await rideData.save();
 
-    // Send notifications to available drivers
-    // try {
-    //   const availableDrivers = await DriverAuth.find({
-    //     // isAvailable: true,
-    //     isVerified: true,
-    //     // isDeleted: false,
-    //     // Add any other filters like vehicle type or location if needed
-    //   });
-    //   const notificationPromises = availableDrivers.map(driver => {
-    //     const notification = new driverNotificationModel({
-    //       driverId: driver._id,
-    //       fullName: req.user.fullName || "Customer",
-    //       title: "New Ride Request",
-    //       message: `New one-way ride from ${pickupLocation} to ${dropLocation} (${calculatedDistance} km)`,
-    //       isRead: false
-    //     });
-    //     return notification.save();
-    //   });
-
-    //   await Promise.all(notificationPromises);
-
-    //   console.log(`Notifications sent to ${availableDrivers.length} drivers`);
-    // } catch (notificationError) {
-    //   console.error("Driver notification error:", notificationError);
-    //   // Continue even if notifications fail
-    // }
+   
     return res.status(201).json({
       success: true,
       message: "One way ride created successfully",
       ride: {
         _id: rideData._id,
+        rideBookingId: rideData.rideBookingId,
         rideType: "One Way",
         pickups,
         userFor,
@@ -406,7 +384,9 @@ const rentalOutStationRideBooking = async (req, res) => {
       });
     }
 
+    const uniqueRideBookingId = await generateRideUniqueBookingId();
     const newRide = new Ride({
+      rideBookingId: uniqueRideBookingId,
       rideType,
       pickups,
       pickupLater: pickups === "Pickup Later" ? pickupLater : undefined,
@@ -429,6 +409,8 @@ const rentalOutStationRideBooking = async (req, res) => {
       message: `${rideType} ride created successfully`,
       ride: {
         _id: newRide._id,
+        rideBookingId: newRide.rideBookingId,
+        rideType,
         pickups,
         userFor,
         forOthers,

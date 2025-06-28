@@ -197,7 +197,6 @@ const createBooking = async (req, res) => {
 };
 
 
-
 // ✅ Get All Bookings (Paginated + Filtered + Ascending by Time)
 const getAllBookings = async (req, res) => {
   try {
@@ -317,8 +316,6 @@ const getAllBookings = async (req, res) => {
     });
   }
 };
-
-
 
 
 // ✅ Get Booking By ID

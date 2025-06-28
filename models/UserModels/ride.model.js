@@ -38,6 +38,10 @@ const forOthersSchema = new mongoose.Schema(
 // ✅ Main Rental Ride Schema
 const rentalRideSchema = new mongoose.Schema(
   {
+    rideBookingId: {
+      type: String,
+      required: true,
+    },
     rideType: {
       type: String,
       enum: ["One Way", "Rental", "OutStation"],

@@ -15,4 +15,17 @@ const generateUniqueBookingId = async () => {
     return bookingId;
   };
 
-  module.exports = {generateUniqueBookingId};
+  const generateRideUniqueBookingId = async () => {
+    let rideBookingId;
+    let isUnique = false;
+   
+    while (!isUnique) {
+      const randomNum = Math.floor(1000000 + Math.random() * 9000000); // 7 digits
+      rideBookingId = `OB${randomNum}`;
+      const existing = await Booking.findOne({ rideBookingId });
+      if (!existing) isUnique = true;
+    }
+   
+    return rideBookingId;
+  };
+  module.exports = {generateUniqueBookingId, generateRideUniqueBookingId};
