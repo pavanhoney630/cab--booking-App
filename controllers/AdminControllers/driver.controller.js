@@ -109,17 +109,12 @@ const addDriver = async (req, res) => {
       guarantor2
     });
     
-    // if(Error = 11000){
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Driver already exists"
-    //   });
-    // }
+ 
 
     // Save to database
     const savedDriver = await newDriver.save();
 
-    res.status(201).json({
+   return  res.status(201).json({
       success: true,
       message: "Driver added successfully",
       data: savedDriver
@@ -138,7 +133,7 @@ const addDriver = async (req, res) => {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message || "Error adding driver"
     });

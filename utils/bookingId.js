@@ -1,6 +1,6 @@
 
 const Booking = require("../models/AdminModels/bookings.model");
-// ✅ Generate Unique Booking ID
+// ✅ Generate Advance Unique Booking ID
 const generateUniqueBookingId = async () => {
     let bookingId;
     let isUnique = false;
@@ -15,6 +15,7 @@ const generateUniqueBookingId = async () => {
     return bookingId;
   };
 
+  // ✅ Generate Online Unique Ride Booking ID
   const generateRideUniqueBookingId = async () => {
     let rideBookingId;
     let isUnique = false;

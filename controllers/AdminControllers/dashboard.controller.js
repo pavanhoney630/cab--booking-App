@@ -1,7 +1,7 @@
 const User = require("../../models/UserModels/user.model.js");
 const Booking = require("../../models/AdminModels/bookings.model.js");
 const Ride = require("../../models/UserModels/ride.model.js");
-
+const moment = require("moment");
 
 //✅ Get Total Customers Count
 const getTotalCustomersCount = async (req, res) => {
@@ -98,71 +98,130 @@ const getTotalCancelledBookingCount = async (req, res) => {
 
 //✅ Get Booking Overview
 const getBookingOverview = async (req, res) => {
-    try {
-      const { year } = req.query;
-      const numericYear = parseInt(year);
-  
-      // Validate year
-      if (!numericYear || numericYear < 2000 || numericYear > 2030) {
-        return res.status(400).json({ message: "Year is required" });
+  try {
+    const { from, to } = req.query;
+
+    const now = moment();
+    const currentYearStart = now.clone().startOf("year").toDate();
+    const currentMonthStart = now.clone().startOf("month").toDate();
+    const previousMonthStart = now.clone().subtract(1, "month").startOf("month").toDate();
+    const previousMonthEnd = now.clone().subtract(1, "month").endOf("month").toDate();
+
+    let dateFilterActive = false;
+    let startDate, endDate;
+
+    if (from && to) {
+      startDate = moment(from, "DD-MM-YY").startOf("day").toDate();
+      endDate = moment(to, "DD-MM-YY").endOf("day").toDate();
+
+      if (!startDate || !endDate || isNaN(startDate) || isNaN(endDate)) {
+        return res.status(400).json({ message: "Invalid date format. Use DD-MM-YY" });
       }
-  
-      const startDate = new Date(`${numericYear}-01-01T00:00:00Z`);
-      const endDate = new Date(`${numericYear + 1}-01-01T00:00:00Z`);
-  
-      // Fetch records concurrently
-      const [bookings, rides, users] = await Promise.all([
-        Booking.find({ createdAt: { $gte: startDate, $lt: endDate }, isDeleted: false }),
-        Ride.find({ createdAt: { $gte: startDate, $lt: endDate }, rideStatus: "Completed" }),
-        User.find({ createdAt: { $gte: startDate, $lt: endDate }, isDeleted: false }),
-      ]);
-  
-      // If there's no data at all, return an empty array
-      if (bookings.length === 0 && rides.length === 0 && users.length === 0) {
-        return res.status(200).json({
-          success: true,
-          message: "No booking overview data found for this year",
-          BookingOverview: [],
-        });
-      }
-  
-      const countByMonth = (items) => {
-        const counts = new Array(12).fill(0);
-        items.forEach(item => {
-          const month = new Date(item.createdAt).getUTCMonth(); // 0-indexed
-          counts[month]++;
-        });
-        return counts;
-      };
-  
-      const bookingCounts = countByMonth(bookings);
-      const rideCounts = countByMonth(rides);
-      const customerCounts = countByMonth(users);
-  
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  
-      const data = months.map((monthName, index) => ({
-        monthName,
-        totalBookings: bookingCounts[index],
-        totalRides: rideCounts[index],
-        totalCustomer: customerCounts[index],
-      }));
-  
-      res.status(200).json({
-        success: true,
-        message: "Booking overview fetched successfully",
-        BookingOverview: data,
-      });
-  
-    } catch (error) {
-      console.error("Booking Overview Error:", error);
-      res.status(500).json({
-        message: "Failed to fetch booking overview",
-        error: error.message
-      });
+      dateFilterActive = true;
     }
-  };
+
+    const bookingQuery = {
+      isDeleted: false,
+      bookingType: "Advance Booking",
+    };
+
+    const rideQuery = {
+      bookingType: "Online Booking",
+      rideStatus: "Completed",
+    };
+
+    const userQuery = {
+      $or: [
+        { 
+          $and: [
+            { createdAt: { $gte: currentMonthStart } },
+            { isDeleted: false }
+          ]
+        },
+        { 
+          $and: [
+            { 
+              createdAt: { 
+                $gte: previousMonthStart, 
+                $lte: previousMonthEnd 
+              } 
+            },
+            { isDeleted: false }
+          ]
+        }
+      ]
+    };
+    
+    // Alternative simpler version (choose one):
+    const userQueryAlt = {
+      $or: [
+        { createdAt: { $gte: currentMonthStart } },
+        { 
+          $and: [
+            { createdAt: { $gte: previousMonthStart } },
+            { createdAt: { $lt: currentMonthStart } }
+          ]
+        }
+      ],
+      isDeleted: false
+    };
+    if (dateFilterActive) {
+      bookingQuery.createdAt = { $gte: startDate, $lte: endDate };
+      rideQuery.createdAt = { $gte: startDate, $lte: endDate };
+    } else {
+      bookingQuery.createdAt = { $gte: currentYearStart };
+      rideQuery.createdAt = { $gte: currentYearStart };
+    }
+
+    const [bookings, rides, users] = await Promise.all([
+      Booking.find(bookingQuery),
+      Ride.find(rideQuery),
+      User.find(userQueryAlt),
+    ]);
+
+    const countByMonth = (items) => {
+      const counts = new Array(12).fill(0);
+      items.forEach(item => {
+        const month = new Date(item.createdAt).getUTCMonth();
+        counts[month]++;
+      });
+      return counts;
+    };
+
+    const bookingCounts = countByMonth(bookings);
+    const rideCounts = countByMonth(rides);
+    const customerCounts = countByMonth(users);
+    console.log("Customer Counts",customerCounts)
+
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const data = months.map((monthName, index) => ({
+      monthName,
+      totalBookings: bookingCounts[index],
+      totalRides: rideCounts[index],
+      totalCustomer: customerCounts[index],
+    }));
+
+    const responseData = dateFilterActive
+      ? data.filter((_, index) => index === startDate.getMonth()) // only show the filtered month
+      : data;
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking overview fetched successfully",
+      BookingOverview: responseData,
+    });
+
+  } catch (error) {
+    console.error("Booking Overview Error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch booking overview",
+      error: error.message,
+    });
+  }
+};
+
   
   //✅ Get Income Overview
   const getIncomeOverview = async (req, res) => {
