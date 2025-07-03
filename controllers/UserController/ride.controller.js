@@ -9,6 +9,8 @@ const razorpay = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
 });
 const { generateRideUniqueBookingId } = require("../../utils/bookingId");
+
+
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
   const minutes = Math.round(seconds / 60);
@@ -126,7 +128,6 @@ const oneWayRideBooking = async (req, res) => {
         .json({ success: false, message: "No cabs available" });
     }
 
-
     const fareEstimate = {};
     const cabOptions = [];
 
@@ -138,7 +139,6 @@ const oneWayRideBooking = async (req, res) => {
       if (perKmOptions.length === 0) continue;
 
       const priceEstimates = [];
-
 
       for (const priceOption of perKmOptions) {
         const fare = getFare(totalDistanceMeters, totalDurationSeconds, {
@@ -155,9 +155,7 @@ const oneWayRideBooking = async (req, res) => {
         });
       }
 
-
       fareEstimate[cab.vehicleType] = priceEstimates;
-
 
       cabOptions.push({
         _id: cab._id,
@@ -170,6 +168,7 @@ const oneWayRideBooking = async (req, res) => {
     }
 
     const uniqueRideBookingId = await generateRideUniqueBookingId();
+
     const rideData = new Ride({
       rideBookingId: uniqueRideBookingId,
       rideType: "One Way",
@@ -185,12 +184,10 @@ const oneWayRideBooking = async (req, res) => {
       distance: calculatedDistance,
       duration: calculatedDuration,
       cabOptions,
-      bookingType,
     });
 
     await rideData.save();
 
-   
     return res.status(201).json({
       success: true,
       message: "One way ride created successfully",
@@ -201,8 +198,8 @@ const oneWayRideBooking = async (req, res) => {
         pickups,
         userFor,
         pickupLocation,
-        dropLocation,
         bookingType: rideData.bookingType,
+        dropLocation,
         ...(enterFirstStop && { enterFirstStop }),
         ...(enterAnotherStop && { enterAnotherStop }),
         fareEstimate,
@@ -621,7 +618,7 @@ const confirmRideBooking = async (req, res) => {
     }
 
     // ✅ Update ride
-    ride.rideStatus = "Ongoing";
+    ride.rideStatus = "Pending";
     ride.paymentStatus = "Unpaid";
     ride.couponCode = couponCode || undefined;
 

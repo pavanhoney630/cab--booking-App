@@ -1,6 +1,6 @@
 const Cab = require("../../models/AdminModels/cab.model");
 const AdminDriver = require("../../models/AdminModels/driver.model");
-const DriverModel = require("../../models/DriverModels/driverauth.model");
+const DriverModel = require("../../models/DriverModels/driverAuth.model");
 const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 const vehicleVariantModel = require("../../models/AdminModels/vehicleVariant.model");
 const mongoose = require("mongoose");

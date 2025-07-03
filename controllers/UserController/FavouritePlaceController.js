@@ -105,7 +105,7 @@ const bookRide = async(req, res) =>{
     const {savedPlaceId} = req.params;
     const userId = req.user._id;
 
-    const favorite = await FavoritePlace.findOne({ _id: savedPlaceId})
+    const favorite = await FavoritePlace.findOne({ _id: savedPlaceId, user: userId})
       .populate({
         path: "savedPlace",
         select:"address",

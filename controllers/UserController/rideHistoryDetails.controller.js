@@ -351,6 +351,7 @@ const getUserRideHistory = async (req, res) => {
     });
   }
 };
+
 //✅ Cancel Ride Booking
 const cancelRideBooking = async (req, res) => {
   try {
@@ -480,6 +481,26 @@ const getCancelledRideDetails = async (req, res) => {
   }
 }
 
+//DropDown Api For Cancel Reason
+
+const getCancelReason = async(req, res) =>{
+  try {
+    const cancelReason = ["Plan Change", "High Price", "Others"];
+    return res.status(200).json({
+      success: true,
+      message: "Cancel reason fetched successfully",
+      cancelReason
+    });
+    
+  } catch (error) {
+    console.error("Error in getCancelReason:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch cancel reason"
+    });
+  }
+}
+
 
 
 
@@ -490,4 +511,5 @@ module.exports = {
   getCompletedRideDetails,
   getCancelledRideDetails,
   cancelRideBooking,
+  getCancelReason,
 };

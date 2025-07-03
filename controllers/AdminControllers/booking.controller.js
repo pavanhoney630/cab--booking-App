@@ -1,7 +1,7 @@
 
 const Booking = require("../../models/AdminModels/bookings.model");
 const Driver = require("../../models/AdminModels/driver.model");
-const DriverAuth = require("../../models/DriverModels/driverauth.model");
+const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 const { generateUniqueBookingId } = require("../../utils/bookingId");
 const userModel = require("../../models/UserModels/user.model");
@@ -200,7 +200,7 @@ const createBooking = async (req, res) => {
 // ✅ Get All Bookings (Paginated + Filtered + Ascending by Time)
 const getAllBookings = async (req, res) => {
   try {
-    let {
+  let{
       page = 1,
       limit = 10,
       bookingType,

@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const DriverModel = require("../models/DriverModels/driverauth.model");
+const DriverModel = require("../models/DriverModels/driverAuth.model");
 const DriverAdminModel = require("../models/AdminModels/driver.model"); // Make sure path is correct
 
 const driverAuthToken = async (req, res, next) => {

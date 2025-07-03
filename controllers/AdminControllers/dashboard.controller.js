@@ -105,14 +105,15 @@ const getBookingOverview = async (req, res) => {
     const currentYearStart = now.clone().startOf("year").toDate();
     const currentMonthStart = now.clone().startOf("month").toDate();
     const previousMonthStart = now.clone().subtract(1, "month").startOf("month").toDate();
-    const previousMonthEnd = now.clone().subtract(1, "month").endOf("month").toDate();
+    
 
     let dateFilterActive = false;
     let startDate, endDate;
 
     if (from && to) {
-      startDate = moment(from, "DD-MM-YY").startOf("day").toDate();
-      endDate = moment(to, "DD-MM-YY").endOf("day").toDate();
+      startDate = moment(from, "DD-MM-YYYY").utc().startOf("day").toDate();
+      endDate = moment(to, "DD-MM-YYYY").utc().endOf("day").toDate();
+      
 
       if (!startDate || !endDate || isNaN(startDate) || isNaN(endDate)) {
         return res.status(400).json({ message: "Invalid date format. Use DD-MM-YY" });
@@ -127,36 +128,12 @@ const getBookingOverview = async (req, res) => {
 
     const rideQuery = {
       bookingType: "Online Booking",
-      rideStatus: "Completed",
     };
 
-    const userQuery = {
-      $or: [
-        { 
-          $and: [
-            { createdAt: { $gte: currentMonthStart } },
-            { isDeleted: false }
-          ]
-        },
-        { 
-          $and: [
-            { 
-              createdAt: { 
-                $gte: previousMonthStart, 
-                $lte: previousMonthEnd 
-              } 
-            },
-            { isDeleted: false }
-          ]
-        }
-      ]
-    };
-    
-    // Alternative simpler version (choose one):
     const userQueryAlt = {
       $or: [
         { createdAt: { $gte: currentMonthStart } },
-        { 
+        {
           $and: [
             { createdAt: { $gte: previousMonthStart } },
             { createdAt: { $lt: currentMonthStart } }
@@ -165,9 +142,13 @@ const getBookingOverview = async (req, res) => {
       ],
       isDeleted: false
     };
+
     if (dateFilterActive) {
       bookingQuery.createdAt = { $gte: startDate, $lte: endDate };
       rideQuery.createdAt = { $gte: startDate, $lte: endDate };
+      userQueryAlt.$or = [
+        { createdAt: { $gte: startDate, $lte: endDate } }
+      ];
     } else {
       bookingQuery.createdAt = { $gte: currentYearStart };
       rideQuery.createdAt = { $gte: currentYearStart };
@@ -191,7 +172,6 @@ const getBookingOverview = async (req, res) => {
     const bookingCounts = countByMonth(bookings);
     const rideCounts = countByMonth(rides);
     const customerCounts = countByMonth(users);
-    console.log("Customer Counts",customerCounts)
 
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -203,9 +183,13 @@ const getBookingOverview = async (req, res) => {
       totalCustomer: customerCounts[index],
     }));
 
-    const responseData = dateFilterActive
-      ? data.filter((_, index) => index === startDate.getMonth()) // only show the filtered month
-      : data;
+    let responseData = data;
+
+    if (dateFilterActive) {
+      const startMonth = startDate.getMonth();
+      const endMonth = endDate.getMonth();
+      responseData = data.filter((_, index) => index >= startMonth && index <= endMonth);
+    }
 
     return res.status(200).json({
       success: true,
@@ -222,77 +206,75 @@ const getBookingOverview = async (req, res) => {
   }
 };
 
+
   
-  //✅ Get Income Overview
-  const getIncomeOverview = async (req, res) => {
-    try {
-      const { weeksAgo } = req.query;
-      const offset = parseInt(weeksAgo) || 0;
-  
-      const now = new Date();
-      
-      // Get current day of week (0 = Sunday, 6 = Saturday)
-      const currentDay = now.getDay();
-  
-      // Set to last Sunday
-      const endOfWeek = new Date(now);
-      endOfWeek.setDate(endOfWeek.getDate() - currentDay - (7 * offset) + 6); // Saturday
-      endOfWeek.setHours(23, 59, 59, 999);
-  
-      const startOfWeek = new Date(endOfWeek);
-      startOfWeek.setDate(endOfWeek.getDate() - 6); // Sunday
-      startOfWeek.setHours(0, 0, 0, 0);
-  
-      const income = await Booking.aggregate([
-        {
-          $match: {
-            createdAt: { $gte: startOfWeek, $lte: endOfWeek },
-            bookingStatus: "Dropped"
-          }
-        },
-        {
-          $group: {
-            _id: { $dayOfWeek: "$createdAt" }, // 1 (Sunday) to 7 (Saturday)
-            totalIncome: { $sum: "$amount" }
-          }
-        },
-        {
-          $sort: { "_id": 1 } // sort by weekday
-        }
-      ]);
-  
-      // Map MongoDB's 1-7 dayOfWeek to readable names
-      const daysMap = {
-        1: "Sunday",
-        2: "Monday",
-        3: "Tuesday",
-        4: "Wednesday",
-        5: "Thursday",
-        6: "Friday",
-        7: "Saturday"
-      };
-  
-      const result = Array.from({ length: 7 }, (_, i) => ({
-        day: daysMap[i + 1],
-        totalIncome: income.find(e => e._id === i + 1)?.totalIncome || 0
-      }));
-  
-      return res.status(200).json({
-        IncomeOverview: result
-      });
-  
-    } catch (err) {
-      return res.status(500).json({
-        message: 'Failed to fetch income',
-        error: err.message
-      });
+//✅ Get Income Overview
+const getIncomeOverview = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+
+    if (!from || !to) {
+      return res.status(400).json({ message: "From and To dates are required in DD-MM-YYYY format" });
     }
-  };
+
+    const startDate = moment(from, "DD-MM-YYYY").startOf("day").toDate();
+    const endDate = moment(to, "DD-MM-YYYY").endOf("day").toDate();
+
+    if (!startDate || !endDate || isNaN(startDate) || isNaN(endDate)) {
+      return res.status(400).json({ message: "Invalid date format. Use DD-MM-YYYY" });
+    }
+
+    // 🔍 Fetch Bookings with status "Dropped"
+    const bookings = await Booking.find({
+      createdAt: { $gte: startDate, $lte: endDate },
+      bookingStatus: "Dropped",
+    });
+
+    // 🔍 Fetch Rides with status "Completed"
+    const rides = await Ride.find({
+      createdAt: { $gte: startDate, $lte: endDate },
+      paymentStatus:"Paid",
+      rideStatus: "Completed",
+    });
+
+    // 🧮 Group income by day of the week (0 = Sunday, 6 = Saturday)
+    const incomeByDay = new Array(7).fill(0);
+
+    bookings.forEach((booking) => {
+      const dayIndex = new Date(booking.createdAt).getDay(); // 0 (Sunday) - 6 (Saturday)
+      const amount = parseFloat(booking.totalAmount) || 0;
+      incomeByDay[dayIndex] += amount;
+    });
+
+    rides.forEach((ride) => {
+      const dayIndex = new Date(ride.createdAt).getDay();
+      const amount = parseFloat(ride.fareEstimate?.totalFare) || 0;
+      incomeByDay[dayIndex] += amount;
+    });
+
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    const result = days.map((day, index) => ({
+      day,
+      totalIncome: incomeByDay[index],
+    }));
+
+    return res.status(200).json({
+      IncomeOverview: result,
+    });
+  } catch (err) {
+    console.error("Income Overview Error:", err);
+    return res.status(500).json({
+      message: "Failed to fetch income overview",
+      error: err.message,
+    });
+  }
+};
   
   
 
-  //✅ Dropdown Api For Year
-  const getYearDropdownData = async (req, res) => {
+//✅ Dropdown Api For Year
+ const getYearDropdownData = async (req, res) => {
     try {
       const bookings = await Booking.find().select("createdAt");
   

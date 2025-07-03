@@ -1,7 +1,7 @@
 const userModel = require("../../models/UserModels/user.model");
 const userNotificationModel = require("../../models/UserModels/userNotification.model");
 const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
-const driverModel = require("../../models/DriverModels/driverauth.model");
+const driverModel = require("../../models/DriverModels/driverAuth.model");
 const adminNotificationModel = require("../../models/AdminModels/adminNotification.model");
 
 

@@ -1,8 +1,9 @@
 const Cab = require("../../models/AdminModels/cab.model");
 const Driver = require("../../models/AdminModels/driver.model");
-const DriverAuth = require("../../models/DriverModels/driverauth.model");
+const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const RentalRide = require("../../models/UserModels/ride.model");
- 
+const { formatDate } = require("../../utils/dateFormat");
+
 // ✅Get driver name helper
 const getDriverName = async (driverId) => {
   try {
@@ -28,8 +29,8 @@ const getDriverName = async (driverId) => {
 // ✅ Main route handler
 const getBookingRideHistory = async (req, res) => {
   try {
-    const { status, fromDate, toDate } = req.query;
-    const driverId = req.auth?.id; // Support both
+    const { status="All", from, to } = req.query;
+    const driverId = req.auth?.id; 
     if (!driverId) {
       return res
         .status(401)
@@ -44,17 +45,18 @@ const getBookingRideHistory = async (req, res) => {
     }
  
  
-    // Filter base
-    const filter = {
-      rideStatus:
-        status === "All"
-          ? { $in: ["Completed", "Cancelled"] }
-          : status === "Completed"
-          ? "Completed"
-          : "Cancelled",
+   const filter = {
+      rideStatus: ["Completed", "Cancelled"], // Default: All
       paymentStatus: "Paid",
+
     };
- 
+
+    // Override rideStatus if specific status is given
+    if (status === "Completed") {
+      filter.rideStatus = "Completed";
+    } else if (status === "Cancelled") {
+      filter.rideStatus = "Cancelled";
+    }
     // Get cabs of this driver
     const cabs = await Cab.find({ driverName });
     const cabIds = cabs.map((cab) => cab._id);
@@ -66,10 +68,10 @@ const getBookingRideHistory = async (req, res) => {
     filter.cabDetails = { $in: cabIds };
  
     // Apply date filter
-    if (fromDate && toDate) {
+    if (from && to) {
       filter.createdAt = {
-        $gte: new Date(fromDate),
-        $lte: new Date(new Date(toDate).setHours(23, 59, 59, 999)),
+        $gte: new Date(from),
+        $lte: new Date(new Date(to).setHours(23, 59, 59, 999)),
       };
     }
  
@@ -79,15 +81,10 @@ const getBookingRideHistory = async (req, res) => {
  
     const formatted = rides.map((ride) => ({
       id: ride._id,
-      // pickupLocation: ride.pickupLocation,
       dropLocation: ride.dropLocation || "Not specified",
       status: ride.rideStatus,
       date: formatDate(ride.createdAt),
       amount: ride.fareEstimate?.pendingAmount || 0,
-      // distance: ride.distance || "0 km",
-      // duration: ride.duration || "0 mins",
-      // driverName: ride.cabDetails?.driverName || driverName,
-      // vehicleNo: ride.cabDetails?.vehicleNo || "Not assigned",
       image: ride.cabDetails?.image,
     }));
  
@@ -125,6 +122,7 @@ const getBookingRideDetailsById = async (req, res) => {
       _id: id,
       rideStatus: { $in: ["Completed", "Cancelled"] },
       cabDetails: { $in: cabIds },
+
     })
       .populate("user", "fullName email mobile image")
       .populate("cabDetails", "driverName vehicleNo mobile");
@@ -140,10 +138,8 @@ const getBookingRideDetailsById = async (req, res) => {
       customerName: ride.user?.fullName || "Customer",
       userImage: ride.user?.image,
       driverName: ride.cabDetails?.driverName || driverName,
-      // driverContact: ride.cabDetails?.mobile || "Not available",
-      // vehicleNo: ride.cabDetails?.vehicleNo || "Not assigned",
       amount: ride.fareEstimate?.pendingAmount || 0,
-      distance: ride.distance || "0 km",
+      distance: `${ride.distance} km` || "0 km",
       date: formatDate(ride.createdAt),
       pickupLocation: ride.pickupLocation,
       dropLocation: ride.dropLocation || "Not specified",
@@ -152,8 +148,8 @@ const getBookingRideDetailsById = async (req, res) => {
         ? {
             paymentMethod: ride.paymentMethod || "Cash",
             transactionId: ride.transactionId || "Not specified",
-            ...(ride.rating && {
-              rating: ride.rating,
+            ...(ride.ratings && {
+              rating: ride.ratings,
               review: ride.review || "No review provided",
             }),
           }
@@ -170,31 +166,6 @@ const getBookingRideDetailsById = async (req, res) => {
   }
 };
  
-// Helper function to format date as shown in screenshots
-function formatDate(date) {
-  const d = new Date(date);
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  const day = d.getDate();
-  const month = months[d.getMonth()];
-  const hours = d.getHours() % 12 || 12;
-  const minutes = d.getMinutes().toString().padStart(2, "0");
-  const ampm = d.getHours() >= 12 ? "PM" : "AM";
- 
-  return `${day} ${month} .${hours}:${minutes}${ampm}`;
-}
  
 module.exports = {
   getBookingRideHistory,

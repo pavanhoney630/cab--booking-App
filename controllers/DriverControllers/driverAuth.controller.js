@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const DriverAuthModel = require("../../models/DriverModels/driverauth.model");
+const DriverAuthModel = require("../../models/DriverModels/driverAuth.model");
 const DriverModel = require("../../models/AdminModels/driver.model");
 const CabModel = require("../../models/AdminModels/cab.model");
 

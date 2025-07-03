@@ -147,7 +147,21 @@ const rentalRideSchema = new mongoose.Schema(
     ratings:{
       type:Number,
       default:0
-    }
+    },
+    assignedDriver: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "DriverAuth",
+      default: null,
+    },
+    deniedByDrivers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "DriverAuth", // or 'DriverAuth' depending on your model
+      },
+    ],
+    otp: {
+      type: String,
+    }, 
   },
   { timestamps: true }
 );

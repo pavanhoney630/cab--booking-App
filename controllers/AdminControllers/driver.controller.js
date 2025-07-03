@@ -1,5 +1,5 @@
 const Driver = require("../../models/AdminModels/driver.model");
-const DriverAuthModel = require("../../models/DriverModels/driverauth.model");
+const DriverAuthModel = require("../../models/DriverModels/driverAuth.model");
 // const BookingModel = require("../../models/AdminModels/bookings.model");
 const RideModel = require("../../models/UserModels/ride.model");
 const mongoose = require("mongoose");
@@ -243,34 +243,72 @@ const getAllDrivers = async (req, res) => {
 };
 
 //✅ Get Driver By id
-const getDriverById = async(req, res) =>{
+const getDriverById = async (req, res) => {
   try {
-      const {id} = req.params
-      let driver = await Driver.findById(id);
-    
-      // If not found, try DriverAuth model
-      if (!driver) {
-        driver = await DriverAuthModel.findById(id);
-      }
-  
-      if (!driver) {
-        return res.status(404).json({
-          message: "Driver not found in either model",
-        });
-      }
-      res.status(200).json({
-        success: true,
-        message: "Driver fetched successfully",
-        driver
+    const { id } = req.params;
+ 
+    // Try to find the driver from Driver
+    let driver = await Driver.findById(id);
+ 
+    // If not found in Driver, check DriverAuth
+    if (!driver) {
+      driver = await DriverAuthModel.findById(id);
+    }
+ 
+    if (!driver) {
+      return res.status(404).json({
+        success: false,
+        message: "Driver not found in either model",
       });
-  }catch(error){
+    }
+ 
+    // Fetch latest 3 rides assigned to this driver
+    const rides = await RideModel.find({ assignedDriver: id })
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .populate("user", "fullName");
+ 
+    // Format the rides
+    const formattedRides = rides.map((ride) => {
+      const rideDate = new Date(ride.updatedAt || ride.createdAt);
+      const date = rideDate.toLocaleDateString("en-GB");
+      const time = rideDate.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+ 
+      return {
+        date,
+        time,
+        customerName: ride.user?.fullName || "N/A",
+        totalPrice: `₹${ride.fareEstimate?.totalAmount || 0} (${ride.paymentMethod})`,
+        paymentStatus: ride.paymentStatus,
+        pickupAddress: ride.pickupLocation,
+        dropAddress: ride.dropLocation,
+      };
+    });
+ 
+    // Respond with driver and 3 formatted rides
+    res.status(200).json({
+      success: true,
+      message: "Driver fetched successfully",
+      data: {
+        driver,
+        recentRides: formattedRides,
+      },
+    });
+  } catch (error) {
     console.error("Get Driver By Id Error:", error);
     res.status(500).json({
+      success: false,
       message: "Something went wrong while fetching driver",
       error: error.message,
-    })
+    });
   }
-}
+};
+ 
+ 
 
 //✅update driver By Id
 const updateDriverById = async (req, res) => {
@@ -494,6 +532,7 @@ const blockDriverByAdmin = async (req, res) => {
   }
 };
 
+//✅ Get Driver Ride History
 const getDriverRideHistory = async (req, res) => {
   try {
     const { driverType } = req.driver; // Assume middleware sets this
@@ -533,6 +572,72 @@ const getDriverRideHistory = async (req, res) => {
   }
 };
 
+//✅ Get Driver Ride History Details
+const getDriverRideHistoryDetails = async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { fromDate, toDate, page = 1 } = req.query;
+ 
+    const query = { assignedDriver: driverId };
+ 
+    // Handle date filtering if both dates are provided
+    if (fromDate && toDate) {
+      const [fromDay, fromMonth, fromYear] = fromDate.split('/');
+      const [toDay, toMonth, toYear] = toDate.split('/');
+ 
+      const startDate = new Date(`${fromYear}-${fromMonth}-${fromDay}T00:00:00.000Z`);
+      const endDate = new Date(`${toYear}-${toMonth}-${toDay}T23:59:59.999Z`);
+ 
+      query.createdAt = { $gte: startDate, $lte: endDate };
+    }
+ 
+    const limit = 10;
+    const skip = (Number(page) - 1) * limit;
+ 
+    const totalRides = await RentalRide.countDocuments(query);
+    const rides = await RentalRide.find(query)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate("user", "fullName");
+ 
+    const formattedRides = rides.map((ride) => {
+      const rideDate = new Date(ride.updatedAt || ride.createdAt);
+      const date = rideDate.toLocaleDateString("en-GB");
+      const time = rideDate.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+ 
+      return {
+        date,
+        time,
+        customerName: ride.user?.fullName || "N/A",
+        totalPrice: `₹${ride.fareEstimate?.totalAmount || 0} (${ride.paymentMethod})`,
+        paymentStatus: ride.paymentStatus,
+        pickupAddress: ride.pickupLocation,
+        dropAddress: ride.dropLocation,
+      };
+    });
+ 
+    return res.status(200).json({
+      success: true,
+      message: "Driver ride history fetched successfully",
+      currentPage: Number(page),
+      totalPages: Math.ceil(totalRides / limit),
+      totalRides,
+      data: formattedRides,
+    });
+  } catch (error) {
+    console.error("Ride history fetch error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while fetching ride history",
+    });
+  }
+};
+
 module.exports = {
   addDriver,
   getAllDrivers,
@@ -540,5 +645,6 @@ module.exports = {
   updateDriverById,
   deleteDriverById,
   blockDriverByAdmin,
-  getDriverRideHistory
+  getDriverRideHistory,
+  getDriverRideHistoryDetails
 };
