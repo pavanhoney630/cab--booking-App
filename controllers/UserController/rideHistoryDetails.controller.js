@@ -1,7 +1,7 @@
 const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const { getFare } = require("../../services/map.services");
-
+const FavoritePlace = require("../../models/UserModels/favouritePlace.model");
 //✅ Add ratings
 const addRatings = async (req, res) => {
   try {
@@ -481,8 +481,53 @@ const getCancelledRideDetails = async (req, res) => {
   }
 }
 
-//DropDown Api For Cancel Reason
+const addFavouriteLocation = async (req, res) => {
+  try {
+    const { dropLocation } = req.body;
+    const userId = req.user._id;
 
+    if (!dropLocation) {
+      return res.status(400).json({ message: "Location is required." });
+    }
+
+    const alreadyExists = await FavoritePlace.findOne({
+      user: userId,
+      location: dropLocation,
+    });
+
+    if (alreadyExists) {
+      return res.status(409).json({
+        success: false,
+        message: "This location is already marked as favourite.",
+      });
+    }
+
+    const favourite = await FavoritePlace.create({
+      user: userId,
+      location: dropLocation,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Favourite location added successfully",
+      data: favourite,
+    });
+  } catch (error) {
+    console.error("Error in addFavouriteLocation:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add favourite location",
+    });
+  }
+};
+
+
+
+
+
+
+
+//✅ DropDown Api For Cancel Reason
 const getCancelReason = async(req, res) =>{
   try {
     const cancelReason = ["Plan Change", "High Price", "Others"];
@@ -512,4 +557,5 @@ module.exports = {
   getCancelledRideDetails,
   cancelRideBooking,
   getCancelReason,
+  addFavouriteLocation,
 };

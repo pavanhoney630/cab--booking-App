@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { getUserRideHistory, getCompletedRideDetails, getCancelledRideDetails, addRatings, cancelRideBooking, getUpcomingRideById, getCancelReason } = require("../../controllers/UserController/rideHistoryDetails.controller");
+const { getUserRideHistory, getCompletedRideDetails, getCancelledRideDetails, addRatings, cancelRideBooking, getUpcomingRideById, getCancelReason, addFavouriteLocation } = require("../../controllers/UserController/rideHistoryDetails.controller");
 const { userValidateToken } = require("../../middlewares/user.middleware");
 
 //✅ Ride History Routes
@@ -11,5 +11,5 @@ router.get("/completed-ride/:rideId",userValidateToken, getCompletedRideDetails)
 router.put("/cancelRide/:rideId", userValidateToken,  cancelRideBooking);
 router.get("/getCancelledRide/:rideId",userValidateToken, getCancelledRideDetails);
 router.get("/getAllCancelReason",userValidateToken, getCancelReason);
-
+router.post("/addFavouriteLocation", userValidateToken, addFavouriteLocation);
 module.exports = router;
