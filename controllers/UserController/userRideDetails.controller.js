@@ -73,7 +73,7 @@ const getPickupRideDetails = async (req, res) => {
       return res.status(200).json({
         success: true,
         message:
-          "otp fetch successfully at user side and meet at pickup point data fetch successfully ",
+          "Accepted Driver Ride Details Fetched Successfully ",
         ridePickupDetails: pickupDetails,
       });
     } catch (error) {

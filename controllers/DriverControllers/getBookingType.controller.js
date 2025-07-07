@@ -174,7 +174,7 @@ const getBookingsByType = async (req, res) => {
             status: booking.bookingStatus,
             type: "Advance Booking",
             isAssigned: isAssignedToThisDriver,
-            assignedDriverId: booking.assignedDriver || null,
+            assignedDriverId: booking.assignedDriver || "",
           });
         }
       });
@@ -457,7 +457,7 @@ const getUserBookingRideById = async (req, res) => {
 const verifyRideBookingOTP = async (req, res) => {
   try {
     const { rideId } = req.params;
-    const {rideType, otp} = req.query
+    const {rideType, otp} = req.body
     const driverId = req.auth?.id;
 
     if (!rideId || !otp || !rideType) {
@@ -511,7 +511,7 @@ const verifyRideBookingOTP = async (req, res) => {
     console.error("Error in verifyRideBookingOTP:", error);
     return res.status(500).json({
       success: false,
-      message: "Server error",
+      message: "Failed to verify OTP",
     });
   }
 };

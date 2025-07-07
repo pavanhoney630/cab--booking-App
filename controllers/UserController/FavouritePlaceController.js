@@ -23,32 +23,6 @@ const getAllFavouritePlaces = async (req, res) => {
     }
   };
 
-//✅ Get Favourite Place By Id
-const getFavouritePlaceById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user._id;
-
-    const favoritePlace = await FavoritePlace.findOne({ _id: id, user: userId })
-    if (!favoritePlace) {
-      return res.status(404).json({
-        success: false,
-        message: "Favorite place not found",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Favorite place fetched successfully",
-      favoritePlace,
-    });
-  } catch (error) {
-    console.error("Get Favorite Place By ID Error:", error);
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-
 //✅ Book Ride
 const bookRide = async(req, res) =>{
   try {
@@ -77,7 +51,6 @@ const bookRide = async(req, res) =>{
     return res.status(500).json({ success: false, message: error.message });
   }
 }
-
 
 //✅Get Past Rides
 const getPastRides = async (req, res) => {
@@ -145,7 +118,6 @@ const getPastRides = async (req, res) => {
   
 module.exports = {
     getAllFavouritePlaces,
-    getFavouritePlaceById,
     getPastRides,
     bookRide
 }

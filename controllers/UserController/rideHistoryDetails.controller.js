@@ -2,6 +2,8 @@ const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const { getFare } = require("../../services/map.services");
 const FavoritePlace = require("../../models/UserModels/favouritePlace.model");
+
+
 //✅ Add ratings
 const addRatings = async (req, res) => {
   try {
@@ -481,6 +483,7 @@ const getCancelledRideDetails = async (req, res) => {
   }
 }
 
+//✅ Add Favourite Location
 const addFavouriteLocation = async (req, res) => {
   try {
     const { dropLocation } = req.body;
@@ -520,12 +523,6 @@ const addFavouriteLocation = async (req, res) => {
     });
   }
 };
-
-
-
-
-
-
 
 //✅ DropDown Api For Cancel Reason
 const getCancelReason = async(req, res) =>{

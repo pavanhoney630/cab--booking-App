@@ -1,25 +1,27 @@
 const express = require("express");
 const {
+  checkDriverAchievement,
+  getDriverWalletReward,
   getDriverWallet,
-  getDriverWalletById,
-  checkDriverAchievements,
-  getRewardBalance
-  // getRedemptionHistory,
-  //   autoCreditOrPenalty,
- 
-  //   updateRideStats,
-  //   checkDailyBonus,
-  //   checkCancellationPenalty,
-  //   resetMonthlyStats,
+  getDriverWalletById
 } = require("../../controllers/DriverControllers/driverWallet.controller");
 const { driverAuthToken } = require("../../middlewares/driver.middleware");
+const { getDriverRedemptions, createRedemptionRequest } = require("../../controllers/DriverControllers/redeemRequestController");
  
 const router = express.Router();
  
-//✅ Driver Auth Routes
-router.get("/wallet", driverAuthToken, getDriverWallet);
-router.get("/walletById/:walletId", driverAuthToken, getDriverWalletById);
+// Protected routes
+// router.get("/getDriverWalletReward", driverAuthToken, getDriverWalletReward);
+router.get("/getDriverWallet", driverAuthToken, getDriverWallet);
+router.get("/getDriverWalletById/:walletId", driverAuthToken, getDriverWalletById);
  
-router.get("/redeem", driverAuthToken, getRewardBalance);
+router.get("/achievements", driverAuthToken, checkDriverAchievement);
+ 
+ 
+router.post("/createRedemptionRequest", driverAuthToken, createRedemptionRequest);
+router.get("/getDriverRedemptions", driverAuthToken, getDriverRedemptions);
+ 
  
 module.exports = router;
+ 
+ 

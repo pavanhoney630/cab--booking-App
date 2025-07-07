@@ -13,56 +13,88 @@ const getDriverWallet = async (req, res) => {
   try {
     const driverId = req.auth?.id;
     const { filter = "All" } = req.query;
-
+ 
     let query = { driverId };
-    if (["Credit", "Debit", "Cancel", "Bonus", "Penalty"].includes(filter)) {
+ 
+    // Handle different filter cases
+    if (filter === "Credit") {
+      query.$or = [
+        { transactionType: "Credit", paymentMethod: "Online" },
+        { transactionType: "Bonus" },
+      ];
+    } else if (filter === "Debit") {
+      query.$or = [
+        { transactionType: "Penalty" },
+        { transactionType: "RedeemRequest" },
+      ];
+    } else if (filter === "All") {
+      // For "All" filter, show all transactions but only Credit with Online payment
+      query.$or = [
+        // All transaction types except Credit
+        { transactionType: { $nin: ["Credit"] } },
+        // OR Credit transactions with Online payment
+        { transactionType: "Credit", paymentMethod: "Online" },
+      ];
+    }
+    // else if (filter === "Cancel") {
+    //   query.transactionType = "Penalty";
+    //   query.notes = { $regex: /ride cancelation/i };
+    // }
+    else if (
+      [
+        "Credit",
+        "Debit",
+        "Bonus",
+        "Penalty",
+        "RedeemRequest",
+        "RedeemPaid",
+      ].includes(filter)
+    ) {
       query.transactionType = filter;
     }
-
-    // Get all transactions
-    const allTransactions = await DriverWallet.find({ driverId });
-
-    // Calculate REDEEMABLE AMOUNT (only bonus rewards)
-    const redeemableAmount = allTransactions.reduce((total, transaction) => {
-      if (transaction.transactionType === "Bonus") {
-        return total + transaction.amount;
-      }
-      return total;
-    }, 0);
-
+    // For "All", no additional filtering needed
+ 
+    // Get wallet balance
+    const reward = (await DriverReward.findOne({ driverId })) || { balance: 0 };
+ 
     // Get filtered transactions for display
     const transactions = await DriverWallet.find(query)
       .sort({ createdAt: -1 })
       .populate({
-        path: "userId",
-        select: "fullName image",
-      })
-      .populate({
         path: "rideId",
-        select: "fareEstimate.distance fareEstimate.pendingAmount",
+        select: "distance user",
+        populate: {
+          path: "user",
+          select: "fullName image",
+        },
       });
-
+ 
     // Format the response
-    const formattedTransactions = transactions.map((tx) => ({
-      _id: tx._id,
-      transactionType: tx.transactionType,
-      amount: tx.amount,
-      recipientName: tx.recipientName,
-      distance: tx.rideId?.fareEstimate?.distance || tx.distance,
-      paymentTime: formatDate(tx.paymentTime),
-      user: tx.userId
-        ? {
-          fullName: tx.userId.fullName,
-          image: tx.userId.image,
-        }
-        : null,
-      notes: tx.notes,
-    }));
-
+    const formattedTransactions = transactions.map((tx) => {
+      const transactionData = {
+        _id: tx._id,
+        transactionType: tx.transactionType,
+        amount: tx.amount,
+        distance: tx.rideId?.distance,
+        createdAt: datFormatFunc(tx.createdAt),
+        notes: tx.notes,
+      };
+ 
+      // Add user data if available through rideId
+      if (tx.rideId?.userId) {
+        transactionData.user = {
+          fullName: tx.rideId.userId.fullName,
+          image: tx.rideId.userId.image,
+        };
+      }
+ 
+      return transactionData;
+    });
+ 
     res.status(200).json({
       success: true,
       data: {
-        redeemAmount: redeemableAmount,
+        walletBalance: reward.balance,
         transactions: formattedTransactions,
       },
     });
@@ -75,50 +107,94 @@ const getDriverWallet = async (req, res) => {
     });
   }
 };
+ 
 
 //✅ Get Driver Wallet By ID
 const getDriverWalletById = async (req, res) => {
   try {
     const driverId = req.auth?.id;
     const { walletId } = req.params;
-
+ 
     if (!walletId) {
       return res.status(400).json({
         success: false,
         message: "Wallet ID is required",
       });
     }
-
-    const tx = await DriverWallet.findById(walletId)
-      .populate("userId", "fullName image")
-      .populate("rideId", "fareEstimate.distance fareEstimate.pendingAmount");
-
+ 
+    const tx = await DriverWallet.findById(walletId).populate({
+      path: "rideId",
+      // ✅ Removed 'select' to include all ride fields
+      populate: {
+        path: "user",
+        select: "fullName",
+      },
+    });
+ 
     if (!tx) {
       return res.status(404).json({
         success: false,
         message: "Wallet entry not found",
       });
     }
-
-    const formatted = {
-      transactionType: tx.transactionType,
-      transactionId: tx.transactionId,
-      transactionAmount: tx.amount,
-      extraFees: tx.extraFees,
-      totalAmount: tx.totalAmount || tx.amount + tx.extraFees,
-      paymentMethod: tx.paymentMethod,
-      pickupLocation: tx.pickupLocation,
-      dropLocation: tx.dropLocation,
-      recipientName: tx.recipientName,
-      rideDate: formatDate(tx.rideDate),
-      distance: tx.rideId?.fareEstimate?.distance || tx.distance || "NA",
-      pendingAmount: tx.rideId?.fareEstimate?.pendingAmount || 0,
-      paymentTime: formatDate(tx.paymentTime),
+ 
+    // Format the response
+    const response = {
+      transactionDetail: {
+        transactionId: tx?.transactionId,
+        transactionAmount: tx.rideId?.fareEstimate?.pendingAmount || tx.amount,
+        totalAmount: tx.rideId?.fareEstimate?.pendingAmount || tx.amount,
+        date: datFormatFunc(tx.createdAt),
+        ...(tx.paymentMethod && { paymentMethod: tx.paymentMethod }),
+        ...(tx.notes && { notes: tx.notes }),
+      },
+      ...(tx.rideId && {
+        rideDetail: {
+          rideDate: datFormatFunc(tx.rideId?.createdAt || tx.createdAt),
+          ...(tx.rideId?.pickupLocation && {
+            pickupLocation: tx.rideId.pickupLocation,
+          }),
+          ...(tx.rideId?.dropLocation && {
+            dropLocation: tx.rideId.dropLocation,
+          }),
+          ...(tx.rideId?.distance && { distance: tx.rideId.distance }),
+          ...(tx.rideId?.duration && { duration: tx.rideId.duration }),
+          ...(tx.rideId?.rideType && { rideType: tx.rideId.rideType }),
+          ...((tx.rideId?.enterFirstStop || tx.rideId?.enterAnotherStop) && {
+            stoppage:
+              [
+                ...(tx.rideId?.enterFirstStop
+                  ? [tx.rideId.enterFirstStop]
+                  : []),
+                ...(tx.rideId?.enterAnotherStop
+                  ? [tx.rideId.enterAnotherStop]
+                  : []),
+              ].join(", ") || "NA",
+          }),
+        },
+      }),
+      ...(tx.rideId?.user && {
+        recipientDetail: {
+          recipientName: tx.rideId.user.fullName,
+          ...(tx.paymentMethod && { paymentMethod: tx.paymentMethod }),
+        },
+      }),
     };
-
+ 
+    // Clean empty objects
+    Object.keys(response).forEach((key) => {
+      if (
+        response[key] &&
+        typeof response[key] === "object" &&
+        Object.keys(response[key]).length === 0
+      ) {
+        delete response[key];
+      }
+    });
+ 
     res.status(200).json({
       success: true,
-      data: formatted,
+      data: response,
     });
   } catch (error) {
     console.error("Driver Wallet Fetch by ID Error:", error);
@@ -129,197 +205,29 @@ const getDriverWalletById = async (req, res) => {
     });
   }
 };
-
-//✅ Get Redemption History
-const getRedemptionHistory = async (req, res) => {
+ 
+//✅ Check Driver Achievement
+const checkDriverAchievement = async (req, res) => {
   try {
-    const driverId = req.auth?.id;
-    const redemptionRequests = await RedeemptionModel.find({ driverId }).sort({
-      createdAt: -1,
-    });
-
-    res.status(200).json(redemptionRequests);
-  } catch (error) {
-    res.status(500).json({
-      message: "Error fetching redemption history",
-      error: error.message,
-    });
-  }
-};
-
-//✅ Bonus Rules
-const BONUS_RULES = {
-  dailyRidesThreshold: 2,
-  bonusAmount: 1500,
-};
-
-const PENALTY_RULES = {
-  monthlyCancellationsThreshold: 4,
-  penaltyAmount: 100,
-};
-
-// Helper function to get driver model type
-const getDriverModelType = async (driverId) => {
-  const driverAuth = await DriverAuth.findById(driverId);
-  if (driverAuth) return { model: "DriverAuth", doc: driverAuth };
-
-  const driver = await Driver.findById(driverId);
-  if (driver) return { model: "Driver", doc: driver };
-
-  return null;
-};
-
-// Auto check and apply bonus/penalty
-const checkDriverAchievements = async (driverId) => {
-  const driverInfo = await getDriverModelType(driverId);
-  if (!driverInfo) throw new Error("Driver not found");
-
-  const today = moment().startOf("day");
-  const monthStart = moment().startOf("month");
-
-  // Get or create reward record
-  let reward = await DriverReward.findOne({ driverId });
-  if (!reward) {
-    reward = new DriverReward({
-      driverId,
-      driverModel: driverInfo.model,
-      balance: 0,
-    });
-    await reward.save();
-  }
-
-  // Check for bonus
-  const todayRides = await RentalRide.countDocuments({
-    driverId,
-    status: "Completed",
-    createdAt: { $gte: today.toDate() },
-  });
-
-  if (
-    todayRides >= BONUS_RULES.dailyRidesThreshold &&
-    (!reward.lastBonusGiven || moment(reward.lastBonusGiven).isBefore(today))
-  ) {
-    reward.balance += BONUS_RULES.bonusAmount;
-    reward.lastBonusGiven = new Date();
-    await reward.save();
-
-    await DriverWallet.create({
-      driverId,
-      driverModel: driverInfo.model,
-      transactionType: "Bonus",
-      amount: BONUS_RULES.bonusAmount,
-      notes: `Completed ${BONUS_RULES.dailyRidesThreshold}+ rides in a day`,
-    });
-  }
-
-  // Check for penalty
-  const monthCancellations = await RentalRide.countDocuments({
-    driverId,
-    status: "Cancelled",
-    createdAt: { $gte: monthStart.toDate() },
-  });
-
-  if (
-    monthCancellations >= PENALTY_RULES.monthlyCancellationsThreshold &&
-    (!reward.lastPenaltyApplied ||
-      moment(reward.lastPenaltyApplied).isBefore(monthStart))
-  ) {
-    reward.balance = Math.max(0, reward.balance - PENALTY_RULES.penaltyAmount);
-    reward.lastPenaltyApplied = new Date();
-    await reward.save();
-
-    await DriverWallet.create({
-      driverId,
-      driverModel: driverInfo.model,
-      transactionType: "Penalty",
-      amount: PENALTY_RULES.penaltyAmount,
-      notes: `Cancelled ${PENALTY_RULES.monthlyCancellationsThreshold}+ rides this month`,
-    });
-  }
-
-  return reward;
-};
-
-
-// ✅ Create redemption request
-const createRedemptionRequest = async (req, res) => {
-  try {
-    const driverId = req.auth.id;
-    const driverInfo = await getDriverModelType(driverId);
-
-    if (!driverInfo) {
-      return res.status(404).json({
-        success: false,
-        message: "Driver not found",
-      });
-    }
-
-    const { amount, redemptionMethod, upiId, bankDetails } = req.body;
-
-    // Validate amount
-    const reward = await DriverReward.findOne({ driverId });
-    if (!reward || reward.balance < amount) {
-      return res.status(400).json({
-        success: false,
-        message: "Insufficient reward balance",
-      });
-    }
-
-    // Create redemption request
-    const redemption = new DriverWallet({
-      driverId,
-      driverModel: driverInfo.model,
-      transactionType: "RedeemRequest",
-      amount,
-      status: "Pending",
-      redemptionDetails: {
-        redemptionMethod,
-        ...(redemptionMethod === "UPI" ? { upiId } : bankDetails),
+    const driverId = req.auth.id; // Get driver ID from authenticated request
+ 
+    // Manually trigger achievement check
+    const result = await checkDriverAchievements(driverId);
+ 
+    res.status(200).json({
+      success: true,
+      message: "Achievements checked successfully",
+      data: {
+        balance: result.balance,
+        lastBonusGiven: result.lastBonusGiven,
+        lastPenaltyApplied: result.lastPenaltyApplied,
       },
     });
-
-    await redemption.save();
-
-    res.status(200).json({
-      success: true,
-      message: "Redemption request created successfully",
-      redemption,
-    });
   } catch (error) {
+    console.error("Achievement check error:", error);
     res.status(500).json({
       success: false,
-      message: "Error creating redemption request",
-      error: error.message,
-    });
-  }
-};
-
-// ✅ Get reward balance
-const getRewardBalance = async (req, res) => {
-  try {
-    const driverId = req.auth.id;
-    const driverInfo = await getDriverModelType(driverId);
-
-    if (!driverInfo) {
-      return res.status(404).json({
-        success: false,
-        message: "Driver not found",
-      });
-    }
-
-    const reward = (await DriverReward.findOne({ driverId })) || {
-      balance: 0,
-      driverModel: driverInfo.model,
-    };
-
-    res.status(200).json({
-      success: true,
-      balance: reward.balance,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error fetching reward balance",
+      message: "Error checking driver achievements",
       error: error.message,
     });
   }
@@ -330,8 +238,5 @@ const getRewardBalance = async (req, res) => {
 module.exports = {
   getDriverWallet,
   getDriverWalletById,
-  checkDriverAchievements,
-  createRedemptionRequest,
-  getRewardBalance,
-  getRedemptionHistory,
+  checkDriverAchievement,
 };

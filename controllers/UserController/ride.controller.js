@@ -9,7 +9,7 @@ const razorpay = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
 });
 const { generateRideUniqueBookingId } = require("../../utils/bookingId");
-
+const mongoose = require("mongoose");
 
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
@@ -35,9 +35,14 @@ const oneWayRideBooking = async (req, res) => {
       dropLocation,
       enterFirstStop,
       enterAnotherStop,
-      bookingType,
     } = req.body;
 
+    if (req.user.blockedStatus === "Blocked") {
+      return res.status(403).json({
+        success: false,
+        message: "User is blocked and cannot book a ride",
+      });
+    }
     const validPickups = ["Pickup Now", "Pickup Later"];
     const validUserFor = ["For Me", "For Others"];
 
@@ -997,106 +1002,185 @@ const confirmAdvancePayment = async (req, res) => {
 
 //✅ Pay remaining payment
 const payRemainingPayment = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+ 
   try {
     const { rideId } = req.params;
     const { paymentMethod } = req.body;
-
-    // Input validation
-    if (!rideId) {
-      return res.status(400).json({
+ 
+    // Validate environment configuration
+    if (!process.env.BASE_URL) {
+      await session.abortTransaction();
+      return res.status(500).json({
         success: false,
-        message: "Ride ID is required",
+        message: "Server configuration error - BASE_URL not set",
       });
     }
-
-    if (!paymentMethod) {
+ 
+    // Validate inputs
+    if (!mongoose.Types.ObjectId.isValid(rideId)) {
+      await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Payment method is required",
+        message: "Invalid Ride ID format",
       });
     }
-
+ 
     if (!["Cash", "Online"].includes(paymentMethod)) {
+      await session.abortTransaction();
       return res.status(400).json({
         success: false,
         message: "Invalid payment method. Must be either 'Cash' or 'Online'",
       });
     }
-
-    // Find ride with populated data
+ 
+    // Fetch ride with details
     const ride = await Ride.findById(rideId)
       .populate("cabDetails")
-      .populate("user");
-
+      .populate("user")
+      .session(session);
+ 
     if (!ride) {
+      await session.abortTransaction();
       return res.status(404).json({
         success: false,
         message: "Ride not found",
       });
     }
-
-    // Validate ride status
+ 
+    // Validate payment and ride status
     if (ride.paymentStatus === "Paid") {
+      await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Payment already completed for this ride",
+        message: "Full payment already completed for this ride",
       });
     }
-
+ 
     if (ride.paymentStatus !== "Advance Paid") {
+      await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Remaining payment can only be processed after advance is paid",
+        message: "Remaining payment can only be made after advance is paid",
       });
     }
-
-    if (!ride.fareEstimate?.pendingAmount) {
+ 
+    // Fare validation
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+    const bookingFee = ride.fareEstimate?.bookingFee || 0;
+    const totalAmount = ride.fareEstimate?.totalAmount || 0;
+ 
+    if (pendingAmount === undefined || pendingAmount <= 0) {
+      await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Pending amount not found in fare estimate",
+        message: "Invalid or missing pending amount in fare estimate",
       });
     }
-
-    const pendingAmount = ride.fareEstimate.pendingAmount;
-    const totalAmount = ride.fareEstimate.advanceAmount + pendingAmount;
-
-    // Handle Cash payment
+ 
+    // Handle Cash Payment
     if (paymentMethod === "Cash") {
-      try {
-        ride.paymentStatus = "Paid";
-        ride.rideStatus = "Completed";
-        ride.paymentMethod = paymentMethod;
-        ride.paymentCompletedAt = new Date();
-        await ride.save();
-
-        return res.status(200).json({
-          success: true,
-          message: "Remaining cash payment successful. Ride completed.",
-          data: {
-            rideId: ride._id,
-            totalAmount,
-            pendingAmount,
-            paymentMethod,
-            paymentStatus: ride.paymentStatus,
-            rideStatus: ride.rideStatus,
-            paymentCompletedAt: ride.paymentCompletedAt,
-          },
-        });
-      } catch (saveError) {
-        console.error("Error saving ride after cash payment:", saveError);
-        throw new Error("Failed to process cash payment");
+      const completionTime = new Date();
+ 
+      ride.paymentStatus = "Paid";
+      ride.rideStatus = "Completed";
+      ride.paymentMethod = paymentMethod;
+      ride.paymentCompletedAt = completionTime;
+      ride.completedAt = completionTime;
+ 
+      await ride.save({ session });
+ 
+      console.log(`Ride ${rideId} completed at:`, completionTime);
+ 
+      // Get driver info
+      const driverInfo = await getDriverModelType(ride.assignedDriver);
+      if (!driverInfo) {
+        await session.abortTransaction();
+        throw new Error("Driver not found");
       }
+ 
+      // Create ride payment entry
+      await createRidePaymentEntry(
+        ride.assignedDriver,
+        driverInfo.model,
+        ride._id,
+        pendingAmount,
+        paymentMethod,
+        session
+      );
+ 
+      console.log(`Checking achievements for driver: ${ride.assignedDriver}`);
+      await checkDriverAchievements(ride.assignedDriver, session);
+ 
+      await session.commitTransaction();
+ 
+      return res.status(200).json({
+        success: true,
+        message: "Payment successful. Ride completed.",
+        data: {
+          rideId: ride._id,
+          paymentStatus: ride.paymentStatus,
+          rideStatus: ride.rideStatus,
+          paymentCompletedAt: ride.paymentCompletedAt,
+          completedAt: ride.completedAt,
+          earnings: {
+            pendingAmount,
+          },
+        },
+      });
     }
-
-    // Handle Online payment
+ 
+    // Handle Online Payment
     if (paymentMethod === "Online") {
-      try {
-        // Create payment link
-        const paymentLink = await razorpay.paymentLink.create({
-          amount: Math.round(pendingAmount * 100), // Convert to paise
+      // Check existing payment link first
+      if (
+        ride.paymentLinkFinalId &&
+        ride.paymentLinkFinalStatus === "created"
+      ) {
+        try {
+          const existingLink = await razorpay.paymentLink.fetch(
+            ride.paymentLinkFinalId
+          );
+          if (existingLink.status === "created") {
+            return res.status(200).json({
+              success: true,
+              message: "Existing payment link fetched successfully",
+              data: {
+                paymentUrl: existingLink.short_url,
+                rideId: ride._id,
+                referenceId: ride.paymentFinalReferenceId,
+                pendingAmount,
+                totalAmount,
+                bookingFee,
+                paymentMethod,
+                paymentStatus: ride.paymentStatus,
+                rideStatus: ride.rideStatus,
+              },
+            });
+          }
+        } catch (error) {
+          console.log("Razorpay link fetch failed:", error?.message);
+          // Continue to create new link if fetch fails
+        }
+      }
+ 
+      // Create new payment link with retry logic
+      const createPaymentLink = async () => {
+        const callbackUrl = `${process.env.BASE_URL}/api/ride/remaining-payment/verify-final`;
+ 
+        if (!callbackUrl.startsWith("http")) {
+          throw new Error("Invalid callback URL configuration");
+        }
+ 
+        return await razorpay.paymentLink.create({
+          reference_id: ride._id.toString(),
+          amount: Math.round(pendingAmount * 100),
           currency: "INR",
           accept_partial: false,
-          description: `Remaining payment for ride #${ride._id.toString().slice(-6)}`,
+          description: `Remaining payment for ride #${ride._id
+            .toString()
+            .slice(-6)}`,
           customer: {
             name: ride.user.fullName || "Customer",
             contact: ride.user.phoneNumber?.toString() || "",
@@ -1106,10 +1190,11 @@ const payRemainingPayment = async (req, res) => {
             rideId: ride._id.toString(),
             vehicleType: ride.cabDetails?.vehicleType || "Not specified",
             pickupLocation: ride.pickupLocation,
-            paymentType: "remaining",
+            paymentType: "Remaining",
+            bookingFee: bookingFee.toString(),
           },
-          callback_url: `${process.env.BASE_URL}/api/rides/payment/verify-final`,
-          callback_method: "post", // Changed to POST for better security
+          callback_url: callbackUrl,
+          callback_method: "get",
           options: {
             checkout: {
               name: "Ride Booking",
@@ -1121,48 +1206,86 @@ const payRemainingPayment = async (req, res) => {
               theme: {
                 color: "#3399cc",
               },
+              config: {
+                display: {
+                  blocks: {
+                    banks: {
+                      name: "Pay using UPI",
+                      instruments: [
+                        {
+                          method: "upi",
+                        },
+                      ],
+                    },
+                  },
+                  sequence: ["block.banks"],
+                },
+              },
             },
           },
         });
-
-        // Update ride with payment link info
+      };
+ 
+      try {
+        const paymentLink = await createPaymentLink();
+ 
         ride.paymentLinkFinalId = paymentLink.id;
         ride.paymentLinkFinalStatus = "created";
         ride.paymentMethod = paymentMethod;
-        // Don't update payment status yet - wait for webhook/callback
-        await ride.save();
-
+ 
+        await ride.save({ session });
+        await session.commitTransaction();
+ 
         return res.status(200).json({
           success: true,
-          message: "Online payment link for remaining amount created successfully",
+          message:
+            "Online payment link for remaining amount created successfully",
           data: {
             paymentUrl: paymentLink.short_url,
             rideId: ride._id,
-            pendingAmount,
             totalAmount,
+            bookingFee,
+            pendingAmount,
+            referenceId: ride._id.toString(),
             paymentMethod,
-            paymentStatus: "Pending", // Payment not completed yet
             rideStatus: ride.rideStatus,
+            paymentStatus: ride.paymentStatus,
           },
         });
       } catch (razorpayError) {
+        await session.abortTransaction();
         console.error("Razorpay payment link creation failed:", razorpayError);
-        throw new Error("Failed to create payment link. Please try again.");
+ 
+        // Special handling for Razorpay API errors
+        if (razorpayError.error?.code === "BAD_REQUEST_ERROR") {
+          return res.status(400).json({
+            success: false,
+            message: "Payment gateway configuration error",
+            error: razorpayError.error.description,
+            details: {
+              field: razorpayError.error.field || "unknown",
+              code: razorpayError.error.code,
+            },
+          });
+        }
+ 
+        return res.status(500).json({
+          success: false,
+          message: "Failed to create payment link",
+          error: razorpayError.message,
+        });
       }
     }
   } catch (error) {
-    console.error("Remaining payment processing error:", {
-      error: error.message,
-      stack: error.stack,
-      rideId: req.params.rideId,
-      timestamp: new Date().toISOString(),
-    });
-
+    await session.abortTransaction();
+    console.error("Payment processing error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to process remaining payment",
-      error: process.env.NODE_ENV === "development" ? error.message : undefined,
+      message: "Internal server error during payment processing",
+      error: error.message,
     });
+  } finally {
+    session.endSession();
   }
 };
 
@@ -1263,6 +1386,148 @@ const getRemainingPayment = async (req, res) => {
   }
 };
 
+//✅ Verify Remaining Payment
+const verifyRemainingPayment = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+ 
+  try {
+    const {
+      razorpay_payment_link_id,
+      razorpay_payment_link_status,
+      razorpay_payment_id,
+    } = req.query;
+ 
+    // Validate inputs
+    if (!razorpay_payment_link_id) {
+      await session.abortTransaction();
+      return res
+        .status(400)
+        .json({ success: false, message: "Payment link ID is required" });
+    }
+ 
+    // Verify payment with Razorpay
+    const paymentLink = await razorpay.paymentLink.fetch(
+      razorpay_payment_link_id
+    );
+ 
+    const rideId = paymentLink.reference_id;
+ 
+    // Now that we have rideId, we can validate it
+    if (!rideId || !mongoose.Types.ObjectId.isValid(rideId)) {
+      await session.abortTransaction();
+      return res
+        .status(400)
+        .json({ success: false, message: "Valid ride ID is required" });
+    }
+ 
+    if (paymentLink.status !== "paid") {
+      const errorMessage = `Payment not completed. Status: ${paymentLink.status}`;
+      await session.abortTransaction();
+      return res.status(400).json({
+        success: false,
+        message: errorMessage,
+        redirectUrl: `${
+          process.env.FRONTEND_URL
+        }/payment-failed?error=${encodeURIComponent(errorMessage)}`,
+      });
+    }
+ 
+    // Rest of your code remains the same...
+    // Get ride details within transaction
+    const ride = await Ride.findById(rideId).session(session);
+    if (!ride) {
+      await session.abortTransaction();
+      return res
+        .status(404)
+        .json({ success: false, message: "Ride not found" });
+    }
+ 
+    // Check if already paid (idempotency check)
+    if (ride.paymentStatus === "Paid") {
+      await session.abortTransaction();
+      return res.status(200).json({
+        success: true,
+        message: "Payment was already processed",
+        redirectUrl: `${process.env.FRONTEND_URL}/payment-success?rideId=${ride._id}`,
+      });
+    }
+ 
+    // Update ride status
+    ride.paymentStatus = "Paid";
+    ride.rideStatus = "Completed";
+    ride.paymentLinkFinalStatus = razorpay_payment_link_status;
+    ride.razorpayFinalPaymentId =
+      razorpay_payment_id || paymentLink.payments?.[0]?.payment_id || null;
+    ride.paymentCompletedAt = new Date();
+    ride.completedAt = new Date();
+ 
+    await ride.save({ session });
+ 
+    // Get driver info
+    const driverInfo = await getDriverModelType(ride.assignedDriver);
+    if (!driverInfo) {
+      await session.abortTransaction();
+      throw new Error("Driver not found");
+    }
+ 
+    // Get pending amount from ride
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+    if (!pendingAmount || pendingAmount <= 0) {
+      await session.abortTransaction();
+      throw new Error("Invalid pending amount in fare estimate");
+    }
+ 
+    // Create wallet entry for the payment
+    await createRidePaymentEntry(
+      ride.assignedDriver,
+      driverInfo.model,
+      ride._id,
+      pendingAmount,
+      "Online", 
+      ride.razorpayFinalPaymentId, 
+      session
+    );
+ 
+    // Check and apply driver achievements
+    await checkDriverAchievements(ride.assignedDriver, session);
+ 
+    // Commit transaction if everything succeeds
+    await session.commitTransaction();
+ 
+    // Fetch updated ride details for response (outside transaction)
+    const updatedRide = await Ride.findById(rideId).populate("user");
+ 
+    return res.status(200).json({
+      success: true,
+      message: "Payment verified successfully",
+      redirectUrl: `${process.env.FRONTEND_URL}/payment-success?rideId=${updatedRide._id}`,
+      data: {
+        rideId: updatedRide._id,
+        paymentStatus: updatedRide.paymentStatus,
+        rideStatus: updatedRide.rideStatus,
+        advanceAmount: updatedRide.fareEstimate?.advanceAmount || 0,
+        pendingAmount: updatedRide.fareEstimate?.pendingAmount || 0,
+        transactionId: updatedRide.razorpayFinalPaymentId,
+        paymentTime: formatDate(updatedRide.paymentCompletedAt),
+      },
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    console.error("Remaining payment verification error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Remaining payment verification failed",
+      error: error.message,
+      redirectUrl: `${
+        process.env.FRONTEND_URL
+      }/payment-failed?error=${encodeURIComponent(error.message)}`,
+    });
+  } finally {
+    session.endSession();
+  }
+};
+
 module.exports = {
   oneWayRideBooking,
   rentalOutStationRideBooking,
@@ -1277,4 +1542,5 @@ module.exports = {
   confirmAdvancePayment,
   getRemainingPayment,
   payRemainingPayment,
+  verifyRemainingPayment,
 };
