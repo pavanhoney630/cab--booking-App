@@ -23,6 +23,7 @@ const ticketRoutes = require("./routes/AdminRoutes/ticket.routes");
 const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
 const dashboardRoutes = require("./routes/AdminRoutes/dashboard.routes");
 const vehicleTypeRoutes = require("./routes/AdminRoutes/vehicleType.routes");
+const adminHelpSupportRoutes = require("./routes/AdminRoutes/ticket.routes");
 
 // Driver Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -30,6 +31,7 @@ const driverNotificationRoutes = require("./routes/DriverRoutes/driverNotificati
 const OngoingRideDetails = require("./routes/DriverRoutes/rideDetails.routes");
 const driverHistoryRoutes = require("./routes/DriverRoutes/driverHistory.routes");
 const getBookingType = require("./routes/DriverRoutes/getBookingType.routes");
+const driverHelpSupportRoutes = require("./routes/DriverRoutes/driverHelpSupport.routes");
 
 // User Routes
 const userRoutes = require("./routes/userRoutes/user.routes");
@@ -43,6 +45,7 @@ const vehicleVariantRoutes = require("./routes/AdminRoutes/vehicleVariant.routes
 const issueDetailsRoutes = require("./routes/userRoutes/issueDetails.routes");
 const issueRoutes = require("./routes/userRoutes/issue.routes");
 const userRideDetailsRoutes = require("./routes/userRoutes/userRideDetails.routes");
+const userHelpSupportRoutes = require("./routes/userRoutes/userHelpSupport.routes");
 
 // Chat Routes
 const chatRoutes = require("./routes/userRoutes/userChat.routes");
@@ -60,7 +63,7 @@ app.use("/api/ticket", ticketRoutes);
 app.use("/api/booking", bookingRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/vehicleType", vehicleTypeRoutes);
-
+app.use("/api/ticket", adminHelpSupportRoutes);
 
 // Driver
 app.use("/api/driverAuth", driverAuthRoutes);
@@ -68,6 +71,7 @@ app.use("/api/driverNotification", driverNotificationRoutes);
 app.use("/api/rideDetails", OngoingRideDetails);
 app.use("/api", driverHistoryRoutes);
 app.use("/api", getBookingType);
+app.use("/api", driverHelpSupportRoutes);
 
 // User
 app.use("/api/user", userRoutes);
@@ -81,6 +85,7 @@ app.use("/api", vehicleVariantRoutes);
 app.use("/api/issueDetails", issueDetailsRoutes);
 app.use("/api/issue", issueRoutes);
 app.use("/api/rideDetails", userRideDetailsRoutes);
+app.use("/api/HelpSupport", userHelpSupportRoutes);
 
 // Chat
 app.use("/api/userChat", chatRoutes);

@@ -103,21 +103,48 @@ const bookingSchema = new mongoose.Schema(
     },
     bookingStatus: {
       type: String,
-      enum: ["Dropped", "In Process", "Cancelled"],
+      enum: ["Dropped", "In Process","Confirmed", "Cancelled"],
       default: "In Process",
     },
+    // Add inside bookingSchema:
+paymentStatus: {
+  type: String,
+  enum: ["Pending", "Advance Paid", "Paid"],
+  default: "Pending",
+},
+ 
+razorpayAdvancePaymentId: {
+  type: String,
+  default: null,
+},
+ 
+razorpayFinalPaymentId: {
+  type: String,
+  default: null,
+},
+ 
+paymentLinkId: {
+  type: String,
+  default: null,
+},
+ 
+paymentLinkStatus: {
+  type: String,
+  enum: ["created", "paid", "cancelled", "expired"],
+  default: "created",
+},
  
     // 📌 System-level
     isDeleted: {
       type: Boolean,
       default: false,
     },
-
+ 
     
   },
   {
     timestamps: true,
   }
 );
-
+ 
 module.exports = mongoose.model("Booking", bookingSchema);

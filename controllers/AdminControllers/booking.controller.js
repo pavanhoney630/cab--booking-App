@@ -216,6 +216,7 @@ const createBooking = async (req, res) => {
   }
 };
  
+ 
 // ✅ Verify Advance Payment
 const verifyAdvancePayment = async (req, res) => {
   try {
@@ -267,6 +268,7 @@ const verifyAdvancePayment = async (req, res) => {
     });
   }
 };
+ 
  
 // ✅ Razorpay Final Payment Link Creation
 const createFinalPaymentLink = async (req, res) => {
@@ -349,6 +351,56 @@ const createFinalPaymentLink = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to create final payment link",
+      error: error.message,
+    });
+  }
+};
+
+
+// ✅ Verify Final Payment
+const verifyFinalPayment = async (req, res) => {
+  try {
+    const {
+      razorpay_link_id,
+      razorpay_payment_id,
+      razorpay_link_status,
+    } = req.query;
+ 
+    if (!razorpay_link_id || !razorpay_payment_id || razorpay_link_status !== "paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Missing or invalid payment verification parameters.",
+      });
+    }
+ 
+    const booking = await Booking.findOne({ paymentLinkId: razorpay_link_id });
+ 
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found for the provided payment link.",
+      });
+    }
+ 
+    // ✅ Update booking with final payment details
+    booking.finalPaymentDate = moment().format("ddd MMM DD YYYY"); // Current time
+    booking.paymentStatus = "Paid";
+    booking.bookingStatus = "Dropped"; // Optional: If ride is now considered finished
+    booking.razorpayFinalPaymentId = razorpay_payment_id; // (Optional: you can track it separately)
+ 
+    await booking.save();
+ 
+    return res.status(200).json({
+      success: true,
+      message: "Final payment verified successfully. Booking completed.",
+      booking,
+    });
+ 
+  } catch (error) {
+    console.error("Error verifying final payment:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error while verifying final payment.",
       error: error.message,
     });
   }
@@ -735,6 +787,7 @@ const getBookingStatusOptions = (req, res) => {
 module.exports = {
   createBooking,
   verifyAdvancePayment,
+  verifyFinalPayment,
   createFinalPaymentLink,
   getAllBookings,
   getBookingById,

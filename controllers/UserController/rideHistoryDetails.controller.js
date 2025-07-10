@@ -99,11 +99,15 @@ const getUpcomingRideById = async (req, res) => {
       cabImage,
     };
 
-    return res.status(200).json({ ride: upcomingRideDetails });
+    return res.status(200).json({
+      success:true,
+      message:"Upcoming ride details fetched successfully",
+      ride: upcomingRideDetails
+     });
 
   } catch (error) {
     console.error("Error in getUpcomingRideById:", error);
-    return res.status(500).json({ message: "Internal server error" });
+    return res.status(500).json({success:false, message: "Failed to fetch upcoming ride details" });
   }
 };
 

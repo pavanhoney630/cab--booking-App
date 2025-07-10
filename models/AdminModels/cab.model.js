@@ -28,16 +28,6 @@ const cabSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    // address: {
-    //   type: String,
-    //   required: [true, "Address is required"],
-    //   trim: true,
-    // },
-    // mobile: {
-    //   type: String,
-    //   required: [true, "Mobile number is required"],
-    //   match: [/^[0-9]{10}$/, "Mobile number must be 10 digits"],
-    // },
     priceOptions: [
       {
         rateType: {

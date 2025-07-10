@@ -1,12 +1,14 @@
+ 
 const mongoose = require('mongoose');
-
+ 
 const messageSchema = new mongoose.Schema({
+   ticketId: { type: String, required: true },
   senderId: { type: String, required: true },
-  senderType: { type: String, enum: ['User', 'Driver'], required: true },
+  senderType: { type: String, enum: ['User', 'Driver','Support'], required: true },
   receiverId: { type: String, required: true },
-  receiverType: { type: String, enum: ['User', 'Driver'], required: true },
+  receiverType: { type: String, enum: ['User', 'Driver','Support'], required: true },
   content: { type: String, required: true },
   read: { type: Boolean, default: false }
 }, { timestamps: true });
-
+ 
 module.exports = mongoose.model('Messages', messageSchema);

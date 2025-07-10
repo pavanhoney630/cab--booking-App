@@ -1,6 +1,4 @@
 const Cab = require("../../models/AdminModels/cab.model");
-const AdminDriver = require("../../models/AdminModels/driver.model");
-const DriverModel = require("../../models/DriverModels/driverAuth.model");
 const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 const vehicleVariantModel = require("../../models/AdminModels/vehicleVariant.model");
 const mongoose = require("mongoose");
@@ -22,8 +20,6 @@ const addCab = async (req, res) => {
       tagLine,
       vehicleNo,
       vehicleVariant,
-      // address,
-      // mobile,
       price,
       rateType,
       serviceType,
@@ -34,8 +30,6 @@ const addCab = async (req, res) => {
       !tagLine ||
       !vehicleNo ||
       !vehicleVariant ||
-      // !address ||
-      // !mobile ||
       !price ||
       !rateType ||
       !serviceType
@@ -79,7 +73,7 @@ const addCab = async (req, res) => {
       if (existingCab.priceOptions.length > 0) {
         return res.status(400).json({
           success: false,
-          message: `This cab already has a price set. To add more, please update the cab instead.`,
+          message: `Cab with vehicle number '${vehicleNo}' already exists. Please update it instead of adding again.`,
         });
       }
 
@@ -98,7 +92,6 @@ const addCab = async (req, res) => {
       tagLine,
       vehicleNo,
       vehicleVariant,
-      // address,
     
       image,
       priceOptions: [{ rateType, price }],

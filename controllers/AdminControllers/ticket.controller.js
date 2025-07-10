@@ -1,34 +1,71 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
-
+const Message = require('../../models/ChatModel/messages.model');
+ 
+// ✅ Get All Tickets
 const getAllTickets = async (req, res) => {
   try {
-    const filters = {};
-    if (req.query.status) filters.status = req.query.status;
-    if (req.query.createdByModel) filters.createdByModel = req.query.createdByModel;
-    if (req.query.ticketId) filters.ticketId = req.query.ticketId;
-
-    const tickets = await Ticket.find(filters).sort({ createdAt: -1 });
+    const tickets = await Ticket.find({})
+      .populate('userId', 'fullName phoneNumber') // populate user details
+ 
+      .sort({ createdAt: -1 }) // latest first
+      .lean();
+ 
     res.status(200).json({ success: true, tickets });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  } catch (err) {
+    console.error('Get all tickets error:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch tickets' });
   }
 };
-
-const updateTicketStatus = async (req, res) => {
+ 
+// ✅ Get Messages By Ticket ID
+const getMessagesByTicketId = async (req, res) => {
+  const { ticketId } = req.params;
+ 
   try {
-    const { ticketId } = req.params;
-    const { status } = req.body;
-
-    const updated = await Ticket.findOneAndUpdate({ ticketId }, { status }, { new: true });
-    if (!updated) return res.status(404).json({ success: false, message: 'Ticket not found' });
-
-    res.status(200).json({ success: true, ticket: updated });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    const ticketMessages = await Ticket.find({ ticketId }).sort({ createdAt: 1 });
+    return res.status(200).json({ 
+       success: true,
+       message: 'Ticket Messages fetched successfully',
+       ticketMessages,
+       });
+  } catch (err) {
+    console.error('Error fetching messages:', err);
+    return res.status(500).json({ message: 'Failed to fetch Ticket Messages' });
   }
 };
-
+ 
+// ✅ Update Ticket Status
+const updateTicketStatus = async (req, res) => {
+  const { ticketId } = req.params;
+  const { status } = req.body;
+ 
+  if (!['Ongoing', 'Solved'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Invalid status value' });
+  }
+ 
+  try {
+    const updated = await Ticket.findOneAndUpdate(
+      { ticketId },
+      { status },
+      { new: true }
+    );
+ 
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
+    }
+ 
+    res.status(200).json({ success: true, ticket: updated });
+  } catch (err) {
+    console.error('Update ticket status error:', err);
+    res.status(500).json({ success: false, message: 'Failed to update status' });
+  }
+};
+ 
 module.exports = {
   getAllTickets,
-  updateTicketStatus,
-};
+  getMessagesByTicketId,
+  updateTicketStatus
+}
+ 
+ 
+ 
