@@ -8,6 +8,6 @@ const { userValidateToken } = require("../../middlewares/user.middleware");
 router.get("/getAllFavouritePlaces", userValidateToken, getAllFavouritePlaces);
 // router.get("/getFavouritePlaceById/:id", userValidateToken, getFavouritePlaceById);
 router.get("/getPastRides", userValidateToken, getPastRides);
-router.post("/bookRide/:id", userValidateToken, bookRide);
+router.post("/bookRide/:dropLocationId", userValidateToken, bookRide);
 
 module.exports = router;

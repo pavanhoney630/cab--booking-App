@@ -26,10 +26,10 @@ const getAllFavouritePlaces = async (req, res) => {
 //✅ Book Ride
 const bookRide = async(req, res) =>{
   try {
-    const {id} = req.params;
+    const {dropLocationId} = req.params;
     const userId = req.user._id;
 
-    const favoritePlace = await FavoritePlace.findOne({ _id: id, user: userId })
+    const favoritePlace = await FavoritePlace.findOne({ _id: dropLocationId, user: userId })
 
     if (!favoritePlace) {
       return res.status(404).json({
