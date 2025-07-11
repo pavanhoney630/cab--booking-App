@@ -5,9 +5,10 @@ const Message = require('../../models/ChatModel/messages.model');
 const getAllTickets = async (req, res) => {
   try {
     const tickets = await Ticket.find({})
-      .populate('userId', 'fullName phoneNumber') // populate user details
+    console.log(tickets)
+      .populate('userId', 'fullName phoneNumber') 
  
-      .sort({ createdAt: -1 }) // latest first
+      .sort({ createdAt: -1 }) 
       .lean();
  
     res.status(200).json({ success: true, tickets });
@@ -22,7 +23,7 @@ const getMessagesByTicketId = async (req, res) => {
   const { ticketId } = req.params;
  
   try {
-    const ticketMessages = await Ticket.find({ ticketId }).sort({ createdAt: 1 });
+    const ticketMessages = await Message.find({ ticketId }).sort({ createdAt: 1 });
     return res.status(200).json({ 
        success: true,
        message: 'Ticket Messages fetched successfully',
@@ -30,7 +31,7 @@ const getMessagesByTicketId = async (req, res) => {
        });
   } catch (err) {
     console.error('Error fetching messages:', err);
-    return res.status(500).json({ message: 'Failed to fetch Ticket Messages' });
+    return res.status(500).json({ success: false, message: 'Failed to fetch Ticket Messages' });
   }
 };
  

@@ -66,9 +66,6 @@ const getTickets = async (req, res) => {
 };
  
  
-//✅ Get messages related to a ticket
-
- 
 //✅ Send a message to a ticket
 const sendMessage = async (req, res) => {
   try {
@@ -78,6 +75,7 @@ const sendMessage = async (req, res) => {
     // Simulated driverId from auth middleware (you must implement it)
    const userId = req.user._id // replace this with req.user.id
     const senderType = req.user.type || 'User';
+    const senderRefModel = req.user.type || 'User';
 
  
     if (!content) {
@@ -93,6 +91,7 @@ const sendMessage = async (req, res) => {
       senderId: userId,
       senderType,
       content,
+      senderRefModel,
       ticketId,
       read: false
     });

@@ -34,7 +34,7 @@ const createOffer = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Offer created successfully",
-      newOffer, 
+      newOffer,
     });
   } catch (error) {
     return res.status(500).json({
@@ -58,20 +58,20 @@ const getAllOffers = async (req, res) => {
       $or: [
         { couponCode: { $regex: search, $options: "i" } },
         { userType: { $regex: search, $options: "i" } },
+        { offerText: { $regex: search, $options: "i" } },
       ],
     };
+
+    // Determine sorting order - default is descending (newest first)
+    const sortOption = sortOrder === "asc"
+      ? { createdAt: 1 }
+      : { createdAt: -1 };
 
     // Total count and paginated fetch
     const [totalOffers, offers] = await Promise.all([
       Offer.countDocuments(searchFilter),
       Offer.find(searchFilter)
-        .sort(
-          sortOrder === "asc"
-            ? { createdAt: 1 }
-            : sortOrder === "desc"
-            ? { createdAt: -1 }
-            : {}
-        )
+        .sort(sortOption)
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
@@ -80,11 +80,16 @@ const getAllOffers = async (req, res) => {
     // Format discount values
     const formattedOffers = offers.map((offer) => {
       let discountDisplay = "";
-      if (offer.discountPercent) {
+
+      const hasDiscountPercent = offer.discountPercent !== undefined && offer.discountPercent !== null && offer.discountPercent !== "";
+      const hasDiscountRate = offer.discountRate !== undefined && offer.discountRate !== null && offer.discountRate !== "";
+
+      if (hasDiscountPercent) {
         discountDisplay = `${offer.discountPercent}% off`;
-      } else if (offer.discountRate) {
+      } else if (hasDiscountRate) {
         discountDisplay = `₹${offer.discountRate} off`;
       }
+
 
       return {
         _id: offer._id,
@@ -95,6 +100,8 @@ const getAllOffers = async (req, res) => {
         createdAt: offer.createdAt,
       };
     });
+
+
 
     const totalPages = Math.ceil(totalOffers / limit);
     const hasPrevious = page > 1;
@@ -119,6 +126,7 @@ const getAllOffers = async (req, res) => {
     });
   }
 };
+
 
 //✅ UpdateOffer
 const updateOffer = async (req, res) => {
@@ -162,20 +170,21 @@ const updateOffer = async (req, res) => {
 
     if (typeof discountPercent !== "undefined") {
       offerToUpdate.discountPercent = discountPercent;
+      offerToUpdate.discountRate = undefined; // clear rate if percent is updated
     }
-
+    
     if (typeof discountRate !== "undefined") {
       offerToUpdate.discountRate = discountRate;
+      offerToUpdate.discountPercent = undefined; // clear percent if rate is updated
     }
-
+    
     if (couponCode) {
       offerToUpdate.couponCode = couponCode.toUpperCase();
     }
-
+    
     if (offerText) {
       offerToUpdate.offerText = offerText;
     }
-
     // Ensure at least one of the discount fields is set
     if (!offerToUpdate.discountPercent && !offerToUpdate.discountRate) {
       return res.status(400).json({
