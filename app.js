@@ -24,6 +24,8 @@ const bookingRoutes = require("./routes/AdminRoutes/bookings.routes");
 const dashboardRoutes = require("./routes/AdminRoutes/dashboard.routes");
 const vehicleTypeRoutes = require("./routes/AdminRoutes/vehicleType.routes");
 const adminHelpSupportRoutes = require("./routes/AdminRoutes/ticket.routes");
+const paymentRoutes = require("./routes/AdminRoutes/payment.routes");
+const adminWalletRoutes = require("./routes/AdminRoutes/adminWallet.routes");
 
 // Driver Routes
 const driverAuthRoutes = require("./routes/DriverRoutes/driverAuth.routes");
@@ -64,6 +66,8 @@ app.use("/api/booking", bookingRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/vehicleType", vehicleTypeRoutes);
 app.use("/api/ticket", adminHelpSupportRoutes);
+app.use("/api/payment", paymentRoutes);
+app.use("/api/wallet", adminWalletRoutes);
 
 // Driver
 app.use("/api/driverAuth", driverAuthRoutes);

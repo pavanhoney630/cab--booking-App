@@ -1,23 +1,43 @@
-const { Schema, model } = require("mongoose");
+const { Schema, model, mongoose } = require("mongoose");
  
 const adminNotificationSchema = new Schema(
-    {
-        title: {
-            type: String,
-            required: true,
-        },
-        message: {
-            type: String,
-            required: true,
-        },
-
-        isRead: {
-            type: Boolean,
-            default: false,
-        },
+  {
+    driverId: {
+      type: String,
     },
-    { timestamps: true }
+    driverModel: {
+      type: String,
+ 
+      enum: ["Driver", "DriverAuth"],
+    },
+ 
+    redeemStatus: {
+      type: String,
+      enum: ["Pending", "Approved", "Deny", "Processed"],
+      default: "Pending",
+    },
+ 
+    redemptionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "RedemptionRequest",
+    },
+    title: {
+      type: String,
+    },
+    message: {
+      type: String,
+    },
+ 
+    isRead: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { timestamps: true }
 );
  
-const adminNotificationModel = model("adminNotification", adminNotificationSchema);
+const adminNotificationModel = model(
+  "adminNotification",
+  adminNotificationSchema
+);
 module.exports = adminNotificationModel;

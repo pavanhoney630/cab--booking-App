@@ -16,6 +16,10 @@ const cabSchema = new mongoose.Schema(
       type: String,
       // required: [true, "Image is required"],
     },
+    driverName:{
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"Driver"
+    },
     vehicleNo: {
       type: String,
       required: [true, "Vehicle number is required"],

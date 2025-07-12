@@ -1,6 +1,8 @@
 const DriverAuth = require("../models/DriverModels/driverAuth.model");
+const Cab = require("../models/AdminModels/cab.model");
 const Driver = require("../models/AdminModels/driver.model");
  
+// ✅ Get driver model type Helper Function
 const getDriverModelType = async (driverId) => {
   try {
     const driverAuth = await DriverAuth.findById(driverId);
@@ -15,9 +17,39 @@ const getDriverModelType = async (driverId) => {
     throw error;
   }
 };
+
+// ✅ Get driver details Helper Function
+const getDriverDetails = async (driverId, driverModel) => {
+  let driver;
+  let name = "Unknown";
+  let vehicleImage = null;
+ 
+  if (driverModel === "Driver") {
+    driver = await Driver.findById(driverId).lean();
+    name = driver?.driverName || "Unknown";
+  } else if (driverModel === "DriverAuth") {
+    driver = await DriverAuth.findById(driverId).lean();
+    name = driver?.fullName || "Unknown";
+    vehicleImage = driver?.vehicleImage || null; // Use this directly if available
+  }
+ 
+  if (!driver) return { name, vehicleImage };
+ 
+  // ✅ Try to find cab image by matching name from Driver model (not DriverAuth)
+  if (driverModel === "Driver") {
+    const cab = await Cab.findOne({ driverName: name }).lean();
+    vehicleImage = cab?.image || null;
+  }
+ 
+  return {
+    name,
+    vehicleImage,
+  };
+}
  
 module.exports = {
-  getDriverModelType
+  getDriverModelType,
+  getDriverDetails
 };
  
  

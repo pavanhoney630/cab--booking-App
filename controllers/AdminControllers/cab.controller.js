@@ -19,6 +19,7 @@ const addCab = async (req, res) => {
       vehicleType,
       tagLine,
       vehicleNo,
+      driverName,
       vehicleVariant,
       price,
       rateType,
@@ -29,6 +30,7 @@ const addCab = async (req, res) => {
       !vehicleType ||
       !tagLine ||
       !vehicleNo ||
+      !driverName ||
       !vehicleVariant ||
       !price ||
       !rateType ||
@@ -92,7 +94,6 @@ const addCab = async (req, res) => {
       tagLine,
       vehicleNo,
       vehicleVariant,
-    
       image,
       priceOptions: [{ rateType, price }],
       serviceType: formatServiceType(serviceType),

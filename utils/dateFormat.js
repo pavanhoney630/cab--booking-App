@@ -1,4 +1,3 @@
-
 function formatDate(date) {
     const d = new Date(date);
     const months = [
@@ -23,5 +22,6 @@ function formatDate(date) {
   
     return `${day} ${month}, ${hours}:${minutes}${ampm}`;
   }
+  
   
   module.exports = { formatDate }
