@@ -1,19 +1,19 @@
 const userModel = require("../../models/UserModels/user.model");
 const userNotificationModel = require("../../models/UserModels/userNotification.model");
 const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
-const driverModel = require("../../models/DriverModels/driverAuth.model");
 const adminNotificationModel = require("../../models/AdminModels/adminNotification.model");
 const DriverWallet = require("../../models/DriverModels/driverWallet.model");
-const RedemptionRequest = require("../../models/DriverModels/redemption.model");
+const RedemptionRequest = require("../../models/DriverModels/driverRedemption.model");
 const { getDriverDetails } = require("../../utils/driverHelper");
 const { formatDate } = require("../../utils/dateFormat");
- 
+const DriverAuth = require("../../models/DriverModels/driverAuth.model");
+const Driver = require("../../models/AdminModels/driver.model");
 
 
 //✅ Get Users Type Dropdown
 const getUsersTypeDropdown = (req, res) => {
   try {
-    const usersType = ["All", "User", "Driver", ];
+    const usersType = ["All", "User", "Drivers"];
     res.status(200).json({ success: true, usersType });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -27,18 +27,42 @@ const userTypeMap = {
     key: "userId",
     notificationModel: userNotificationModel,
   },
-  Driver: {
-    model: driverModel,
-    key: "driverId",
+  Drivers: {
+    models: [
+      {
+        model: DriverAuth,
+        key: "driverId",
+        modelName: "DriverAuth",
+      },
+      {
+        model: Driver,
+        key: "driverId",
+        modelName: "Driver",
+      },
+    ],
     notificationModel: driverNotificationModel,
   },
   All: {
     models: [
-      { model: userModel, notificationModel: userNotificationModel, key: 'userId' },
-      { model: driverModel, notificationModel: driverNotificationModel, key: 'driverId' },
-    ]
-  }
-
+      {
+        model: userModel,
+        notificationModel: userNotificationModel,
+        key: "userId",
+      },
+      {
+        model: DriverAuth,
+        notificationModel: driverNotificationModel,
+        key: "driverId",
+        modelName: "DriverAuth",
+      },
+      {
+        model: Driver,
+        notificationModel: driverNotificationModel,
+        key: "driverId",
+        modelName: "Driver",
+      },
+    ],
+  },
 };
 
 //✅ Add Notification
@@ -46,69 +70,126 @@ const addNotification = async (req, res) => {
   try {
     const { notificationTitle, notificationMessage, usersType } = req.body;
     const image = req.file?.path;
-
+ 
     // Input validation
     if (!notificationTitle || !notificationMessage || !usersType) {
       return res.status(400).json({
         success: false,
-        message: "notificationTitle, notificationMessage & usersType are required.",
+        message:
+          "notificationTitle, notificationMessage & usersType are required.",
       });
     }
-
-    if (usersType === 'All') {
-      // Handle sending to both users and drivers
-      const [users, drivers] = await Promise.all([
+ 
+    if (usersType === "All") {
+      
+      const [users, driverAuthUsers, adminDriverUsers] = await Promise.all([
         userModel.find().select("_id"),
-        driverModel.find().select("_id")
+        DriverAuth.find().select("_id"),
+        Driver.find().select("_id"),
       ]);
-
+ 
       const userNotifications = users.map((user) => ({
         userId: user._id,
         title: notificationTitle,
         message: notificationMessage,
         image: image || null,
       }));
-
-      const driverNotifications = drivers.map((driver) => ({
+ 
+      // Notifications for DriverAuth model
+      const driverAuthNotifications = driverAuthUsers.map((driver) => ({
         driverId: driver._id,
+        driverModel: "DriverAuth",
         title: notificationTitle,
         message: notificationMessage,
         image: image || null,
       }));
-
+ 
+      // Notifications for Driver model (AdminModels)
+      const adminDriverNotifications = adminDriverUsers.map((driver) => ({
+        driverId: driver._id,
+        driverModel: "Driver", 
+        title: notificationTitle,
+        message: notificationMessage,
+        image: image || null,
+      }));
+ 
+      // Combine all driver notifications
+      const allDriverNotifications = [
+        ...driverAuthNotifications,
+        ...adminDriverNotifications,
+      ];
+ 
       await Promise.all([
         userNotificationModel.insertMany(userNotifications),
-        driverNotificationModel.insertMany(driverNotifications)
+        driverNotificationModel.insertMany(allDriverNotifications),
       ]);
-    } else {
-      // Handle single user type (user or driver)
+    } else if (usersType === "Drivers") {
+      // Handle sending to both driver models only
+      const [driverAuthUsers, adminDriverUsers] = await Promise.all([
+        DriverAuth.find().select("_id"),
+        Driver.find().select("_id"),
+      ]);
+ 
+      // Notifications for DriverAuth model
+      const driverAuthNotifications = driverAuthUsers.map((driver) => ({
+        driverId: driver._id,
+        driverModel: "DriverAuth", 
+        title: notificationTitle,
+        message: notificationMessage,
+        image: image || null,
+      }));
+ 
+      // Notifications for Driver model (AdminModels)
+      const adminDriverNotifications = adminDriverUsers.map((driver) => ({
+        driverId: driver._id,
+        driverModel: "Driver", 
+        title: notificationTitle,
+        message: notificationMessage,
+        image: image || null,
+      }));
+ 
+      // Combine all driver notifications
+      const allDriverNotifications = [
+        ...driverAuthNotifications,
+        ...adminDriverNotifications,
+      ];
+ 
+      await driverNotificationModel.insertMany(allDriverNotifications);
+    } else if (usersType === "User") {
+      // Handle single user type (users only)
       const userTypeData = userTypeMap[usersType];
-
+ 
       if (!userTypeData) {
         return res.status(400).json({
           success: false,
-          message: "Invalid user type provided. Use 'user', 'driver', or 'all'.",
+          message:
+            "Invalid user type provided. Use 'User', 'Drivers', or 'All'.",
         });
       }
-
+ 
       const users = await userTypeData.model.find().select("_id");
-
+ 
       const notifications = users.map((user) => ({
         [userTypeData.key]: user._id,
         title: notificationTitle,
         message: notificationMessage,
         image: image || null,
       }));
-
+ 
       await userTypeData.notificationModel.insertMany(notifications);
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user type provided. Use 'User', 'Drivers', or 'All'.",
+      });
     }
-
+ 
     res.status(200).json({
       success: true,
       message: `Notification sent successfully!`,
     });
   } catch (error) {
-    console.error('Error sending notification:', error);
+    console.error("Error sending notification:", error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };

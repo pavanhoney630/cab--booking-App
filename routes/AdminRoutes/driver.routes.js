@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { addDriver, getAllDrivers, getDriverById, updateDriverById, deleteDriverById, blockDriverByAdmin, getDriverRideHistory, getDriverRideHistoryDetails } = require("../../controllers/AdminControllers/driver.controller");
+const { addDriver, getAllDrivers, getDriverById, updateDriverById, deleteDriverById, blockDriverByAdmin, getParticularDriverRideHistoryById, getViewDriverBookingRideHistoryDetails } = require("../../controllers/AdminControllers/driver.controller");
 const { upload } = require("../../config/cloudinary");
 const { driverAuthToken } = require("../../middlewares/driver.middleware");
 
@@ -11,7 +11,7 @@ router.post(
       { name: 'image', maxCount: 1 },
       { name: 'aadharCardImage', maxCount: 1 },
       { name: 'panCardImage', maxCount: 1 },
-      { name: 'licenceCardImage', maxCount: 1 },
+      { name: 'licenseCardImage', maxCount: 1 },
       { name: 'vehicleRCImage', maxCount: 1 },
       { name: 'otherDocuments', maxCount: 5 },
     ]),
@@ -24,13 +24,13 @@ router.put("/updateDriverById/:id",
       { name: 'image', maxCount: 1 },
       { name: 'aadharCardImage', maxCount: 1 },
       { name: 'panCardImage', maxCount: 1 },
-      { name: 'licenceCardImage', maxCount: 1 },
+      { name: 'licenseCardImage', maxCount: 1 },
       { name: 'vehicleRCImage', maxCount: 1 },
       { name: 'otherDocuments', maxCount: 5 },
     ]),
    updateDriverById);
 router.put("/deleteDriverById/:id", deleteDriverById);
 router.put("/blockDriverById/:id", blockDriverByAdmin);
-router.get("/getDriverRideHistory", driverAuthToken, getDriverRideHistory);
-router.get("/getRideHistoryDetails/:driverId", driverAuthToken, getDriverRideHistoryDetails);
+router.get("/getDriverRideHistory/:id", getParticularDriverRideHistoryById);
+router.get("/getRideHistoryDetails/:driverId", getViewDriverBookingRideHistoryDetails);
 module.exports = router;

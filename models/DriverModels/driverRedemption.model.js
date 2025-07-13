@@ -4,7 +4,7 @@ const redemptionRequestSchema = new mongoose.Schema(
   {
     driverId: {
       type: mongoose.Schema.Types.ObjectId,
-      refPath: "driverModel",
+      ref:"Driver",
       required: true,
       index: true
     },

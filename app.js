@@ -33,6 +33,7 @@ const driverNotificationRoutes = require("./routes/DriverRoutes/driverNotificati
 const OngoingRideDetails = require("./routes/DriverRoutes/rideDetails.routes");
 const driverHistoryRoutes = require("./routes/DriverRoutes/driverHistory.routes");
 const getBookingType = require("./routes/DriverRoutes/getBookingType.routes");
+const driverWalletRoutes = require("./routes/DriverRoutes/driverWallet.routes");
 const driverHelpSupportRoutes = require("./routes/DriverRoutes/driverHelpSupport.routes");
 
 // User Routes
@@ -75,6 +76,7 @@ app.use("/api/driverNotification", driverNotificationRoutes);
 app.use("/api/rideDetails", OngoingRideDetails);
 app.use("/api", driverHistoryRoutes);
 app.use("/api", getBookingType);
+app.use("/api", driverWalletRoutes);
 app.use("/api", driverHelpSupportRoutes);
 
 // User

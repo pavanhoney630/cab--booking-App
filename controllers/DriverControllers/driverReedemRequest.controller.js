@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 const DriverReward = require("../../models/DriverModels/driverReward.model");
 const DriverWallet = require("../../models/DriverModels/driverWallet.model");
-const RedemptionRequest = require("../../models/DriverModels/redemptionRequest.model");
+const RedemptionRequest = require("../../models/DriverModels/driverRedemption.model");
+const AdminNotification = require("../../models/AdminModels/adminNotification.model");
  
 // ✅ Create redemption request
   const createRedemptionRequest = async (req, res) => {

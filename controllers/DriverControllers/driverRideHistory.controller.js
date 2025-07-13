@@ -3,6 +3,7 @@ const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const RentalRide = require("../../models/UserModels/ride.model");
 const { formatDate } = require("../../utils/dateFormat");
+const mongoose = require("mongoose");
 
 // ✅Get driver name helper
 const getDriverName = async (driverId) => {
@@ -29,69 +30,105 @@ const getDriverName = async (driverId) => {
 // ✅ Main route handler
 const getBookingRideHistory = async (req, res) => {
   try {
-    const { status="All", from, to } = req.query;
-    const driverId = req.auth?.id; 
-    if (!driverId) {
-      return res
-        .status(401)
-        .json({ message: "Unauthorized: Driver ID missing" });
-    }
- 
-    const driverName = await getDriverName(driverId);
-    if (!driverName) {
-      return res
-        .status(404)
-        .json({ message: "Driver not found in any collection" });
-    }
- 
- 
-   const filter = {
-      rideStatus: ["Completed", "Cancelled"], // Default: All
-      paymentStatus: "Paid",
+    const { status = "All", from, to } = req.query;
+    const driverId = req.auth?.id;
 
-    };
+    console.log("🔍 Starting getBookingRideHistory with params:", {
+      status,
+      from,
+      to,
+      driverId,
+    });
 
-    // Override rideStatus if specific status is given
-    if (status === "Completed") {
-      filter.rideStatus = "Completed";
-    } else if (status === "Cancelled") {
-      filter.rideStatus = "Cancelled";
+    if (!driverId || !mongoose.Types.ObjectId.isValid(driverId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized: Invalid or missing driver ID",
+      });
     }
-    // Get cabs of this driver
-    const cabs = await Cab.find({ driverName });
-    const cabIds = cabs.map((cab) => cab._id);
- 
-    if (!cabIds.length) {
+
+    // 1. First, check if the driver exists in any collection
+    const driverAuth = await DriverAuth.findById(driverId);
+    const driver = await Driver.findById(driverId);
+    console.log("👤 Driver check - Auth:", !!driverAuth, "Driver:", !!driver);
+
+    // 2. Find all cabs for this driver
+    const cabs = await Cab.find({ driverName: driverId });
+    console.log(`🚗 Found ${cabs.length} cabs for driver ${driverId}:`, 
+      cabs.map(c => ({ id: c._id, vehicleNo: c.vehicleNo }))
+    );
+
+    if (!cabs.length) {
+      console.log("⚠️ No cabs found for driver. Checking cab collection...");
+      const allCabs = await Cab.find({}).limit(2);
+      console.log("Sample of cabs in database:", 
+        allCabs.map(c => ({ 
+          id: c._id, 
+          driverName: c.driverName,
+          driverNameType: typeof c.driverName
+        }))
+      );
       return res.status(200).json([]);
     }
- 
-    filter.cabDetails = { $in: cabIds };
- 
-    // Apply date filter
-    if (from && to) {
-      filter.createdAt = {
-        $gte: new Date(from),
-        $lte: new Date(new Date(to).setHours(23, 59, 59, 999)),
-      };
-    }
- 
+
+    const cabIds = cabs.map((cab) => cab._id);
+    console.log("🔑 Cab IDs to search for:", cabIds);
+
+    // 3. Build the base filter
+    const filter = {
+      cabDetails: { $in: cabIds },
+      paymentStatus: "Paid",
+      $or: [
+        { rideStatus: "Completed" },
+        { rideStatus: "Cancelled" }
+      ]
+    };
+
+    console.log("🔍 Base query filter:", JSON.stringify(filter, null, 2));
+
+    // 4. Check if there are any rides at all in the database
+    const totalRides = await RentalRide.countDocuments({});
+    console.log(`📊 Total rides in database: ${totalRides}`);
+
+    // 5. Check for any rides with the cab IDs (without status filter)
+    const anyRides = await RentalRide.find({ 
+      cabDetails: { $in: cabIds } 
+    }).limit(2);
+    
+    console.log(`🔍 Found ${anyRides.length} rides for these cabs (any status):`, 
+      anyRides.map(r => ({
+        id: r._id,
+        cabDetails: r.cabDetails,
+        rideStatus: r.rideStatus,
+        paymentStatus: r.paymentStatus
+      }))
+    );
+
+    // 6. Execute the actual query
     const rides = await RentalRide.find(filter)
       .sort({ createdAt: -1 })
       .populate("cabDetails", "driverName vehicleNo image");
- 
+
+    console.log(`✅ Found ${rides.length} rides matching all criteria`);
+
+    // 7. Format the response
     const formatted = rides.map((ride) => ({
       id: ride._id,
       dropLocation: ride.dropLocation || "Not specified",
       status: ride.rideStatus,
       date: formatDate(ride.createdAt),
       amount: ride.fareEstimate?.pendingAmount || 0,
-      image: ride.cabDetails?.image,
+      image: ride.cabDetails?.image || "",
     }));
- 
+
     res.status(200).json(formatted);
   } catch (error) {
     console.error("❌ Error in getBookingRideHistory:", error);
-    res.status(500).json({ message: "Server Error", error: error.message });
+    res.status(500).json({
+      success: false,
+      message: "Failed To Fetch Booking Ride History",
+      error: error.message,
+    });
   }
 };
  

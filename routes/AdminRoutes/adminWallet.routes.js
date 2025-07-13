@@ -7,7 +7,7 @@ const router = express.Router();
 //✅ Admin Wallet Routes
 router.get("/getAllDriversList",  getAllDriversList); 
 router.get("/getDriverWalletDetails/:driverId", getDriverWalletDetails);
-router.put("/processRedemptionPayment/:driverId", processRedemptionPayment);
+router.put("/processRedemptionPayment/:id", processRedemptionPayment);
 
  
 module.exports = router;

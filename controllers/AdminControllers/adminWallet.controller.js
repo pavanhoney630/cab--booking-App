@@ -1,82 +1,102 @@
-const RedemptionRequest = require("../../models/DriverModels/redemption.model");
+const RedemptionRequest = require("../../models/DriverModels/driverRedemption.model");
 const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const DriverWallet = require("../../models/DriverModels/driverWallet.model");
 const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
-// const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
+const DriverReward = require("../../models/DriverModels/driverReward.model");
+
  
  
  //✅ Get All Drivers List
  const getAllDriversList = async (req, res) => {
   try {
-    const { search = "", fromDate, toDate, page = 1, limit = 10 } = req.query;
+    let { page = 1, limit = 10, search = "", from, to, sortOrder = "desc" } = req.query;
+    page = parseInt(page);
+    limit = parseInt(limit);
     const skip = (page - 1) * limit;
 
-    // Step 1: Build date filter for wallet
-    const dateFilter = {};
-    if (fromDate || toDate) {
-      dateFilter.createdAt = {};
-      if (fromDate) dateFilter.createdAt.$gte = new Date(fromDate);
-      if (toDate) dateFilter.createdAt.$lte = new Date(toDate);
-    }
+    //✅ Date Format Helper Function
+    const formatDate = (date) => {
+      const d = new Date(date);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      return `${day}/${month}/${year}`;
+    };
 
-    // Step 2: Get all distinct driverIds from wallet
-    const driverIds = await DriverWallet.distinct("driverId", dateFilter);
-    console.log("🔍 Driver IDs found in wallet:", driverIds);
+    //✅ Date Parse Helper Function
+    const parseDDMMYYYY = (dateStr) => {
+      const [day, month, year] = dateStr.split('/');
+      return new Date(`${year}-${month}-${day}`);
+    };
 
-    if (!driverIds.length) {
+    const allDriverIds = await DriverWallet.distinct("driverId");
+    if (!allDriverIds.length) {
       return res.status(200).json({
         success: true,
+        message: "No drivers found",
         totalCount: 0,
-        currentPage: Number(page),
         totalPages: 0,
-        data: [],
+        currentPage: page,
+        previous: false,
+        next: false,
+        driversWalletList: [],
       });
     }
 
-    // Step 3: Process each driverId
     const driverData = await Promise.all(
-      driverIds.map(async (driverId) => {
-        const driver = await Driver.findById(driverId) || await DriverAuth.findById(driverId);
+      allDriverIds.map(async (driverId) => {
+        const driver =
+          (await Driver.findById(driverId)) ||
+          (await DriverAuth.findById(driverId));
         if (!driver) return null;
 
-        const driverModel = driver instanceof Driver ? "Driver" : "DriverAuth";
+        // Filter driver by createdAt between "from" and "to"
+        if (from || to) {
+          const fromDate = from ? parseDDMMYYYY(from) : null;
+          const toDate = to ? parseDDMMYYYY(to) : null;
+          const createdAt = new Date(driver.createdAt);
 
-        // 🟠 Match cab using vehicleNo from driver's registrationNo or vehicleRCNumber
-        const cab = await Cab.findOne({
-          vehicleNo: driver.registrationNo || driver.vehicleRCNumber,
-        });
-
-        const walletTxns = await DriverWallet.find({ driverId, driverModel });
-
-        if (!walletTxns || walletTxns.length === 0) return null;
-
-        let walletBalance = 0;
-        walletTxns.forEach((txn) => {
-          if (["Credit", "Bonus"].includes(txn.transactionType)) {
-            walletBalance += txn.amount;
-          } else if (["Debit", "RedeemRequest", "RedeemPaid", "Penalty"].includes(txn.transactionType)) {
-            walletBalance -= txn.amount;
+          if (
+            (fromDate && createdAt < fromDate) ||
+            (toDate && createdAt > toDate.setHours(23, 59, 59, 999))
+          ) {
+            return null;
           }
+        }
+
+        let cab = null;
+        try {
+          cab = await Cab.findOne({ driverName: driver._id });
+        } catch (err) {
+          console.error("Cab lookup error for driverId:", driver._id, err.message);
+        }
+
+        const reward = await DriverReward.findOne({
+          driverId: driver._id,
+          driverModel: driver instanceof Driver ? "Driver" : "DriverAuth",
         });
 
         return {
           driverId: driver._id,
+          date: formatDate(driver.createdAt),
           driverName: driver.fullName || driver.driverName || "N/A",
-          email: driver.email || "N/A",
-          contactNo: driver.mobileNo || "N/A",
-          licenseNumber: driver.drivingLicenseNo?.trim() || "N/A",
+          licenseNumber: driver.drivingLicenseNo?.trim()
+            ? driver.drivingLicenseNo
+            : "N/A",
           cabNumber: cab?.vehicleNo || "N/A",
           walletStatus: driver.blockedStatus || "Active",
-          balanceAmount: walletBalance.toFixed(2),
+          walletBalance: reward?.balance ?? null,
+          createdAt: driver.createdAt, // keep for sorting
+          updatedAt:driver.updatedAt,
         };
       })
     );
 
     const cleaned = driverData.filter(Boolean);
 
-    // Step 4: Search filter
+    // Apply search
     const searchTerm = search.toLowerCase();
     const filtered = cleaned.filter((driver) => {
       return (
@@ -86,18 +106,29 @@ const Cab = require("../../models/AdminModels/cab.model");
       );
     });
 
-    // Step 5: Pagination
-    const paginated = filtered.slice(skip, skip + Number(limit));
-    const finalData = paginated.map((item) => ({
-      ...item,
-    }));
+    // Apply sorting by createdAt
+    const sorted = filtered.sort((a, b) => {
+      const dateA = new Date(a.createdAt);
+      const dateB = new Date(b.createdAt);
+      return sortOrder === "asc" ? dateA - dateB : dateB - dateA;
+    });
+
+    const paginated = sorted.slice(skip, skip + limit);
+
+    const totalCount = filtered.length;
+    const totalPages = Math.ceil(totalCount / limit);
+    const hasPrevious = page > 1;
+    const hasNext = page < totalPages;
 
     return res.status(200).json({
       success: true,
-      totalCount: filtered.length,
-      currentPage: Number(page),
-      totalPages: Math.ceil(filtered.length / limit),
-      data: finalData,
+      message: "Driver wallet list fetched successfully",
+      totalCount,
+      totalPages,
+      currentPage: page,
+      previous: hasPrevious,
+      next: hasNext,
+      driversWalletList: paginated,
     });
   } catch (error) {
     console.error("❌ Error in getAllDriversList:", error);
@@ -109,34 +140,31 @@ const Cab = require("../../models/AdminModels/cab.model");
   }
 };
 
+
  
 //✅ Get Driver Wallet Details
 const getDriverWalletDetails = async (req, res) => {
   try {
     const { driverId } = req.params;
-    const { search = "", fromDate, toDate, page = 1, limit = 10 } = req.query;
+    const { page = 1, limit = 10, from, to } = req.query;
     const skip = (page - 1) * limit;
- 
+
     const driver =
       (await Driver.findById(driverId)) ||
       (await DriverAuth.findById(driverId));
- 
+
     if (!driver) {
       return res.status(404).json({
         success: false,
         message: "Driver not found",
       });
     }
- 
+
     const driverModel = driver instanceof Driver ? "Driver" : "DriverAuth";
- 
-    const cab = await Cab.findOne({
-      driverName: driver.fullName || driver.driverName,
-      mobile: driver.mobileNo,
-    });
- 
+    const cab = await Cab.findOne({ driverName: driver._id });
+
     const walletTxns = await DriverWallet.find({ driverId, driverModel });
- 
+
     if (!walletTxns || walletTxns.length === 0) {
       return res.status(200).json({
         success: true,
@@ -155,7 +183,8 @@ const getDriverWalletDetails = async (req, res) => {
         transactions: [],
       });
     }
- 
+
+    // Calculate wallet balance
     let walletBalance = 0;
     walletTxns.forEach((txn) => {
       if (["Credit", "Bonus"].includes(txn.transactionType)) {
@@ -166,54 +195,41 @@ const getDriverWalletDetails = async (req, res) => {
         walletBalance -= txn.amount;
       }
     });
- 
-    // Filter by search & date
-    let filteredTxns = walletTxns.filter((txn) => {
-      const description = (txn.notes || "").toLowerCase();
-      const amount = txn.amount?.toString() || "";
-      const type = (txn.transactionType || "").toLowerCase();
-      const searchTerm = search.toLowerCase();
-      return (
-        description.includes(searchTerm) ||
-        type.includes(searchTerm) ||
-        amount.includes(searchTerm)
-      );
-    });
- 
-    if (fromDate || toDate) {
-      const gte = fromDate ? new Date(fromDate) : null;
-      const lte = toDate ? new Date(toDate) : null;
- 
+
+    // Filter by from/to dates (format: 'Jul 11, 2025')
+    let filteredTxns = walletTxns;
+    if (from || to) {
+      const parseDate = (str) => new Date(str);
+      const fromDate = from ? parseDate(from) : null;
+      const toDate = to ? new Date(parseDate(to).setHours(23, 59, 59, 999)) : null;
+
       filteredTxns = filteredTxns.filter((txn) => {
         const createdAt = new Date(txn.createdAt);
-        return (!gte || createdAt >= gte) && (!lte || createdAt <= lte);
+        return (!fromDate || createdAt >= fromDate) && (!toDate || createdAt <= toDate);
       });
     }
- 
+
     const paginated = filteredTxns
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(skip, skip + Number(limit));
- 
+
     const formatted = await Promise.all(
-      paginated.map(async (txn, index) => {
+      paginated.map(async (txn) => {
         let customerName = "N/A";
         let subText = txn.notes || "";
- 
+
         if (txn.rideId) {
           const ride = await Ride.findById(txn.rideId).populate("user", "fullName");
           customerName = ride?.user?.fullName || "N/A";
         } else {
-          if (["Credit", "Bonus"].includes(txn.transactionType)) {
-            customerName = "Amount Added On Wallet";
-          } else {
-            customerName = "Amount Deducted";
-          }
+          customerName = ["Credit", "Bonus"].includes(txn.transactionType)
+            ? "Amount Added On Wallet"
+            : "Amount Deducted";
         }
- 
+
         return {
-          // srNo: skip + index + 1,
           customerName,
-          subText, // this can be shown under customerName in frontend
+          subText,
           amount:
             txn.transactionType === "Credit" || txn.transactionType === "Bonus"
               ? `+${txn.amount}`
@@ -222,6 +238,7 @@ const getDriverWalletDetails = async (req, res) => {
           date: new Date(txn.createdAt).toLocaleDateString("en-US", {
             month: "short",
             day: "numeric",
+            year: "numeric",
           }),
           time: new Date(txn.createdAt).toLocaleTimeString("en-US", {
             hour: "2-digit",
@@ -230,9 +247,15 @@ const getDriverWalletDetails = async (req, res) => {
         };
       })
     );
- 
+
+    const totalCount = filteredTxns.length;
+    const totalPages = Math.ceil(totalCount / limit);
+    const hasPrevious = page > 1;
+    const hasNext = page < totalPages;
+
     return res.status(200).json({
       success: true,
+      message: "Driver Wallet By Id Fetched Successfully",
       driverDetails: {
         name: driver.fullName || driver.driverName,
         email: driver.email,
@@ -242,13 +265,15 @@ const getDriverWalletDetails = async (req, res) => {
         image: driver.image,
       },
       walletBalance,
-      totalTransactions: filteredTxns.length,
+      totalTransactions: totalCount,
       currentPage: Number(page),
-      totalPages: Math.ceil(filteredTxns.length / limit),
+      totalPages,
+      previous: hasPrevious,
+      next: hasNext,
       transactions: formatted,
     });
   } catch (error) {
-    console.error("Error fetching driver wallet details:", error);
+    console.error("❌ Error fetching driver wallet details:", error);
     return res.status(500).json({
       success: false,
       message: "Error fetching driver wallet details",
@@ -256,6 +281,8 @@ const getDriverWalletDetails = async (req, res) => {
     });
   }
 };
+
+
  
 //✅ Process Redemption Payment
 const processRedemptionPayment = async (req, res) => {
@@ -265,6 +292,7 @@ const processRedemptionPayment = async (req, res) => {
  
     // Step 1: Find the redemption request
     const request = await RedemptionRequest.findById(id);
+    console.log(request);
     if (!request) {
       return res.status(404).json({
         success: false,

@@ -1,6 +1,7 @@
 const Cab = require("../../models/AdminModels/cab.model");
 const vehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 const vehicleVariantModel = require("../../models/AdminModels/vehicleVariant.model");
+const driverModel = require("../../models/AdminModels/driver.model");
 const mongoose = require("mongoose");
 
 //✅ Format service type
@@ -44,55 +45,62 @@ const addCab = async (req, res) => {
 
     vehicleNo = vehicleNo.toUpperCase();
 
-      // Validate vehicleType exists and get its image
-      const vehicleTypeDoc = await vehicleTypeModel.findOne({ vehicleType });
-
-      if (!vehicleTypeDoc) {
-        return res.status(400).json({
-          success: false,
-          message: `Vehicle type '${vehicleType}' is not registered. Please add it first.`,
-        });
-      }
-  
-      const image = vehicleTypeDoc.image;
-
-      const vehicleVariantDoc = await vehicleVariantModel.findOne({
-        vehicleType: vehicleType,
-        variant: vehicleVariant,
+    // ✅ Validate vehicleType exists and get its image
+    const vehicleTypeDoc = await vehicleTypeModel.findOne({ vehicleType });
+    if (!vehicleTypeDoc) {
+      return res.status(400).json({
+        success: false,
+        message: `Vehicle type '${vehicleType}' is not registered. Please add it first.`,
       });
-      
-      if (!vehicleVariantDoc) {
-        return res.status(400).json({
-          success: false,
-          message: `Vehicle variant '${vehicleVariant}' is not registered under vehicle type '${vehicleType}'. Please add it first.`,
-        });
-      }
-      
-      
-    const existingCab = await Cab.findOne({ vehicleNo });
+    }
+    const image = vehicleTypeDoc.image;
 
-    if (existingCab) {
-      if (existingCab.priceOptions.length > 0) {
-        return res.status(400).json({
-          success: false,
-          message: `Cab with vehicle number '${vehicleNo}' already exists. Please update it instead of adding again.`,
-        });
-      }
-
-      existingCab.priceOptions.push({ rateType, price });
-      await existingCab.save();
-
-      return res.status(200).json({
-        success: true,
-        message: "New price option added to existing cab successfully",
-        cab: existingCab,
+    // ✅ Validate vehicleVariant
+    const vehicleVariantDoc = await vehicleVariantModel.findOne({
+      vehicleType,
+      variant: vehicleVariant,
+    });
+    if (!vehicleVariantDoc) {
+      return res.status(400).json({
+        success: false,
+        message: `Vehicle variant '${vehicleVariant}' is not registered under vehicle type '${vehicleType}'. Please add it first.`,
       });
     }
 
+    // ✅ Find driver by name
+    const driver = await driverModel.findOne({ driverName });
+    if (!driver) {
+      return res.status(400).json({
+        success: false,
+        message: `Driver '${driverName}' is not registered. Please add it first.`,
+      });
+    }
+
+    // ✅ Check if driver is already assigned to any cab
+    const cabWithSameDriver = await Cab.findOne({ driverName: driver._id });
+    if (cabWithSameDriver) {
+      return res.status(400).json({
+        success: false,
+        message: `A cab is already assigned to driver '${driverName}'. A driver can only have one cab.`,
+      });
+    }
+
+    // ✅ Check for existing cab with same vehicle number
+    const existingCab = await Cab.findOne({ vehicleNo });
+    if (existingCab) {
+      return res.status(400).json({
+        success: false,
+        message: `Cab with vehicle number '${vehicleNo}' already exists.`,
+      });
+    }
+
+
+    // ✅ Create cab
     const cab = await Cab.create({
       vehicleType,
       tagLine,
       vehicleNo,
+      driverName: driver._id,
       vehicleVariant,
       image,
       priceOptions: [{ rateType, price }],
@@ -108,9 +116,8 @@ const addCab = async (req, res) => {
         vehicleType: cab.vehicleType,
         tagLine: cab.tagLine,
         vehicleNo: cab.vehicleNo,
+        driverName: cab.driverName,
         vehicleVariant: cab.vehicleVariant,
-        // address: cab.address,
-        // mobile: cab.mobile,
         priceOptions: cab.priceOptions,
         serviceType: cab.serviceType,
       },
@@ -126,7 +133,6 @@ const addCab = async (req, res) => {
 };
 
 
-
 //✅ Get All Cabs
 const getAllCabs = async (req, res) => {
   try {
@@ -134,6 +140,12 @@ const getAllCabs = async (req, res) => {
     page = parseInt(page);
     limit = parseInt(limit);
 
+    // Step 1: Find matching drivers
+    const matchingDrivers = await driverModel.find({
+      driverName: { $regex: search, $options: "i" },
+    }).select("_id");
+
+    const driverIds = matchingDrivers.map((d) => d._id);
     // Search filter (match against vehicleType, vehicleNo, tagLine)
     const searchFilter = {
       isDeleted: false,
@@ -142,6 +154,7 @@ const getAllCabs = async (req, res) => {
         { vehicleNo: { $regex: search, $options: "i" } },
         { tagLine: { $regex: search, $options: "i" } },
         { vehicleVariant: { $regex: search, $options: "i" } },
+        { driverName: { $in: driverIds } },
       ],
     };
 
@@ -150,12 +163,11 @@ const getAllCabs = async (req, res) => {
       Cab.countDocuments(searchFilter),
       Cab.find(searchFilter)
         .select("_id image vehicleType  priceOptions vehicleVariant")
+        .populate("driverName", "driverName")
         .sort(
           sortOrder === "asc"
-            ? { price: 1 }
-            : sortOrder === "desc"
-            ? { price: -1 }
-            : {}
+            ? { createdAt: 1 }
+            : { createdAt: -1  }
         )
         .skip((page - 1) * limit)
         .limit(limit),
@@ -166,13 +178,14 @@ const getAllCabs = async (req, res) => {
       id: cab._id,
       image: cab.image,
       vehicle: cab.vehicleType,
-     vehicleVariant: cab.vehicleVariant,
-      rate: cab.priceOptions && cab.priceOptions.length > 0 
-    ? cab.priceOptions.map((option) => ({
-        rateType: option.rateType,
-        price: `₹${option.price} Rupees/${option.rateType === "Per KM" ? "KM" : "Hour"}`
-      }))
-    : [{ price: "Price not set" }],
+      vehicleVariant: cab.vehicleVariant,
+      driverName: cab.driverName,
+      rate: cab.priceOptions && cab.priceOptions.length > 0
+        ? cab.priceOptions.map((option) => ({
+          rateType: option.rateType,
+          price: `₹${option.price} Rupees/${option.rateType === "Per KM" ? "KM" : "Hour"}`
+        }))
+        : [{ price: "Price not set" }],
     }));
 
     const totalPages = Math.ceil(totalCabs / limit);
@@ -202,7 +215,7 @@ const getAllCabs = async (req, res) => {
 //✅ Get Cab By Id
 const getCabById = async (req, res) => {
   try {
-    const cab = await Cab.findById(req.params.id);
+    const cab = await Cab.findById(req.params.id).populate("driverName", "driverName");
     if (!cab) {
       return res.status(404).json({
         success: false,
@@ -227,18 +240,19 @@ const getCabById = async (req, res) => {
         vehicleType: cab.vehicleType,
         tagLine: cab.tagLine,
         vehicleNo: cab.vehicleNo,
+        driverName: cab.driverName,
         vehicleVariant: cab.vehicleVariant,
         prices: cab.priceOptions && cab.priceOptions.length > 0
-        ? cab.priceOptions.map((option) => ({
+          ? cab.priceOptions.map((option) => ({
             rateType: option.rateType,
             price: `₹${option.price} Rupees/${option.rateType === "Per KM" ? "KM" : "Hour"}`,
           }))
-        : [{ price: "Price not set" }],
-      
+          : [{ price: "Price not set" }],
+
         serviceType: filteredServiceType,
       },
       createdAt: cab.createdAt,
-    updatedAt: cab.updatedAt,
+      updatedAt: cab.updatedAt,
     });
 
     //Filter ServiceType

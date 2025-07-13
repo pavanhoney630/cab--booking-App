@@ -3,7 +3,7 @@ const { Schema, model, mongoose } = require("mongoose");
 const adminNotificationSchema = new Schema(
   {
     driverId: {
-      type: String,
+      type: mongoose.Schema.Types.ObjectId,
     },
     driverModel: {
       type: String,

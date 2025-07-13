@@ -5,7 +5,7 @@ const driverRewardSchema = new mongoose.Schema(
   {
     driverId: {
       type: mongoose.Schema.Types.ObjectId,
-      refPath: "driverModel",
+      // ref:"Driver",
       required: true,
       unique: true,
     },

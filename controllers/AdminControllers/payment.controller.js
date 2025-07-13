@@ -190,7 +190,7 @@ const getPaymentDetailsById = async (req, res) => {
       if (!ride) {
         return res.status(404).json({
           success: false,
-          message: "Ride not found",
+          message: "Ride Booking not found",
         });
       }
 

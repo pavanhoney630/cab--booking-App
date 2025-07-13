@@ -3,8 +3,8 @@ const RentalRide = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverAuth.model");
-
-
+const UserNotification = require("../../models/UserModels/userNotification.model");
+const mongoose = require("mongoose");
 
 //✅ Get Booking Type
 const getBookingsByType = async (req, res) => {
@@ -26,31 +26,37 @@ const getBookingsByType = async (req, res) => {
       });
     }
 
-    // ✅ Identify driver and driver name
-    const driverAuth = await DriverAuth.findById(driverId);
-    let driverName = null;
+    // ✅ Identify driver and get their ObjectId
+    let driverObjId = mongoose.Types.ObjectId.isValid(driverId) 
+      ? new mongoose.Types.ObjectId(driverId)
+      : null;
 
-    if (driverAuth) {
-      driverName = driverAuth.fullName;
-    } else {
-      const driver = await Driver.findById(driverId);
-      driverName = driver?.driverName;
-    }
-
-    if (!driverName) {
-      return res.status(404).json({
+    if (!driverObjId) {
+      return res.status(400).json({
         success: false,
-        message: "Driver not found",
+        message: "Invalid driver ID format",
       });
     }
 
-    // ✅ Get vehicle types of the driver
+    // ✅ Get driver's cabs directly using the driver's ObjectId
     const matchingCabs = await Cab.find({
-      driverName,
+      driverName: driverObjId,
       isDeleted: false,
     });
 
+    if (!matchingCabs.length) {
+      return res.status(200).json({
+        success: true,
+        requestRideBookings: {
+          onlineBookings: [],
+          advanceBookings: [],
+        },
+        message: "No cabs found for this driver",
+      });
+    }
+
     const driverVehicleTypes = matchingCabs.map((cab) => cab.vehicleType);
+    const cabIds = matchingCabs.map((cab) => cab._id);
 
     // ✅ Fetch both types of bookings in parallel
     const [bookings, allRides] = await Promise.all([
@@ -58,18 +64,16 @@ const getBookingsByType = async (req, res) => {
         ? Booking.find({
             bookingType: "Advance Booking",
             $or: [
-              // Unassigned bookings that are in process and not denied by this driver
               {
                 bookingStatus: "In Process",
                 $or: [
                   { assignedDriver: { $exists: false } },
                   { assignedDriver: null },
                 ],
-                deniedByDrivers: { $ne: driverId },
+                deniedByDrivers: { $ne: driverObjId },
               },
-              // Bookings assigned to this specific driver (regardless of status)
               {
-                assignedDriver: driverId,
+                assignedDriver: driverObjId,
               },
             ],
             isDeleted: false,
@@ -82,18 +86,17 @@ const getBookingsByType = async (req, res) => {
         ? RentalRide.find({
             bookingType: "Online Booking",
             $or: [
-              // Unassigned rides that are ongoing and not denied by this driver
               {
                 rideStatus: "Ongoing",
                 $or: [
                   { assignedDriver: { $exists: false } },
                   { assignedDriver: null },
                 ],
-                deniedByDrivers: { $ne: driverId },
+                deniedByDrivers: { $ne: driverObjId },
+                cabDetails: { $in: cabIds },
               },
-              // Rides assigned to this specific driver (regardless of status)
               {
-                assignedDriver: driverId,
+                assignedDriver: driverObjId,
               },
             ],
           })
@@ -101,7 +104,6 @@ const getBookingsByType = async (req, res) => {
             .populate({
               path: "cabDetails",
               select: "vehicleType driverName",
-              match: { driverName: driverName },
             })
             .sort({ createdAt: -1 })
             .lean()
@@ -150,12 +152,9 @@ const getBookingsByType = async (req, res) => {
     if (type === "Advance") {
       bookings.forEach((booking) => {
         const vehicleType = booking.typeOfTaxi;
-
-        // Check if booking is assigned to this driver OR if it's unassigned and driver has matching vehicle type
         const isAssignedToThisDriver =
           booking.assignedDriver &&
-          (booking.assignedDriver.toString() === driverId.toString() ||
-            booking.assignedDriver._id?.toString() === driverId.toString());
+          booking.assignedDriver.toString() === driverId.toString();
         const isUnassignedWithMatchingVehicle =
           !booking.assignedDriver && driverVehicleTypes.includes(vehicleType);
 
@@ -187,11 +186,9 @@ const getBookingsByType = async (req, res) => {
           ride.cabDetails?.vehicleType ||
           ride.fareEstimate?.selectedVehicleType;
 
-        // Check if ride is assigned to this driver OR if it's unassigned and driver has matching vehicle type
         const isAssignedToThisDriver =
           ride.assignedDriver &&
-          (ride.assignedDriver.toString() === driverId.toString() ||
-            ride.assignedDriver._id?.toString() === driverId.toString());
+          ride.assignedDriver.toString() === driverId.toString();
         const isUnassignedWithMatchingVehicle =
           !ride.assignedDriver && driverVehicleTypes.includes(vehicleType);
 
@@ -217,7 +214,6 @@ const getBookingsByType = async (req, res) => {
             status: ride.rideStatus || "Pending",
             type: "Online Booking",
             isAssigned: isAssignedToThisDriver,
-            // assignedDriverId: ride.assignedDriver || null,
           });
         }
       }
@@ -648,7 +644,7 @@ const driverReachLocation = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Internal Server Error",
+      message: "Failed To Generate OTP",
       error: error.message,
     });
   }
@@ -661,4 +657,3 @@ module.exports = {
   verifyRideBookingOTP,
   driverReachLocation,
 };
-

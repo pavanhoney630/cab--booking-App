@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const DriverAuthSchema = new mongoose.Schema(

@@ -6,7 +6,7 @@ const {
   getDriverWalletById
 } = require("../../controllers/DriverControllers/driverWallet.controller");
 const { driverAuthToken } = require("../../middlewares/driver.middleware");
-const { getDriverRedemptions, createRedemptionRequest } = require("../../controllers/DriverControllers/redeemRequestController");
+const { getDriverRedemptions, createRedemptionRequest } = require("../../controllers/DriverControllers/driverReedemRequest.controller");
  
 const router = express.Router();
  

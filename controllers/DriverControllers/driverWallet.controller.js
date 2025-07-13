@@ -1,11 +1,7 @@
 
-const DriverAuth = require("../../models/DriverModels/driverAuth.model");
-const Driver = require("../../models/AdminModels/driver.model");
-const RentalRide = require("../../models/UserModels/ride.model");
+
 const DriverWallet = require("../../models/DriverModels/driverWallet.model")
 const DriverReward = require("../../models/DriverModels/driverReward.model")
-const { formatDate } = require("../../utils/dateFormat");
-const moment = require("moment");
 
 
 //✅ Get Driver Wallet 

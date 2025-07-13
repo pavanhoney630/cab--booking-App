@@ -1,6 +1,5 @@
 const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuthModel = require("../../models/DriverModels/driverAuth.model");
-// const BookingModel = require("../../models/AdminModels/bookings.model");
 const RideModel = require("../../models/UserModels/ride.model");
 const mongoose = require("mongoose");
 
@@ -15,6 +14,7 @@ const addDriver = async (req, res) => {
       email,
       aadharNumber,
       panCardNumber,
+      licenseNumber,
       // Flat guarantor fields from form-data
       guarantor1Name,
       guarantor1Mobile,
@@ -25,10 +25,10 @@ const addDriver = async (req, res) => {
     } = req.body;
 
     // Check required basic fields
-    if (!driverName || !mobileNo || !city || !address || !email || !aadharNumber || !panCardNumber) {
+    if (!driverName || !mobileNo || !city || !address || !email || !aadharNumber || !panCardNumber || !licenseNumber) {
       return res.status(400).json({
         success: false,
-        message: "Required fields are missing: driverName, mobileNo, city, address, phone, email, aadharNumber, panCardNumber"
+        message: "Required fields are missing: driverName, mobileNo, city, address, phone, email, aadharNumber, panCardNumber, licenseNumber"
       });
     }
     
@@ -54,17 +54,17 @@ const addDriver = async (req, res) => {
       image,
       aadharCardImage,
       panCardImage,
-      licenceCardImage,
+      licenseCardImage,
       vehicleRCImage,
       otherDocuments,
     } = req.files;
-    // console.log(req.files);
+    console.log(req.files);
 
     // Validate required files
-    if (!image || !aadharCardImage || !licenceCardImage || !vehicleRCImage || !panCardImage) {
+    if (!image || !aadharCardImage || !licenseCardImage || !vehicleRCImage || !panCardImage) {
       return res.status(400).json({
         success: false,
-        message: "Required files must be uploaded: image, aadharCardImage, panCardImage, licenceCardImage, vehicleRCImage"
+        message: "Required files must be uploaded: image, aadharCardImage, panCardImage, licenseCardImage, vehicleRCImage"
       });
     }
 
@@ -102,7 +102,8 @@ const addDriver = async (req, res) => {
       aadharCardImage: aadharCardImage[0].path,
       panCardNumber,
       panCardImage: panCardImage[0].path,
-      licenceCardImage: licenceCardImage[0].path,
+      licenseNumber,
+      licenseCardImage: licenseCardImage[0].path,
       vehicleRCImage: vehicleRCImage[0].path,
       otherDocuments: otherDocumentsPaths,
       guarantor1,
@@ -194,7 +195,8 @@ const getAllDrivers = async (req, res) => {
           image: driver.image || "",
           blockedStatus: driver.blockedStatus,
           isVerified: driver.isVerified,
-          // modelType: "DriverAuth"
+          createdAt:driver.createdAt,
+          modelType: "DriverAuth"
         })),
         ...driverData.map(driver => ({
           _id: driver._id,
@@ -204,19 +206,20 @@ const getAllDrivers = async (req, res) => {
           image: driver.image || "",
           blockedStatus: driver.blockedStatus,
           isVerified: driver.isVerified,
-          // modelType: "Driver"
+          createdAt:driver.createdAt,
+          modelType: "Driver"
         })),
       ];
 
       
     // ✅ Sort after combining
-      if (sortOrder === "asc") {
-        combinedDrivers.sort((a, b) => a.name.localeCompare(b.name));
-      } else if (sortOrder === "desc") {
-        combinedDrivers.sort((a, b) => b.name.localeCompare(a.name));
-      } else {
-        combinedDrivers.sort((a, b) => b.createdAt - a.createdAt);
-      }
+      // if (sortOrder === "asc") {
+      //   combinedDrivers.sort((a, b) => a.name.localeCompare(b.name));
+      // } else if (sortOrder === "desc") {
+      //   combinedDrivers.sort((a, b) => b.name.localeCompare(a.name));
+      // } else {
+        combinedDrivers.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      // }
 
       const totalDrivers = combinedDrivers.length;
       const totalPages = Math.ceil(totalDrivers / limit);
@@ -279,6 +282,7 @@ const getDriverById = async (req, res) => {
       });
  
       return {
+        _rideId: ride._id,
         date,
         time,
         customerName: ride.user?.fullName || "N/A",
@@ -295,7 +299,7 @@ const getDriverById = async (req, res) => {
       message: "Driver fetched successfully",
       data: {
         driver,
-        recentRides: formattedRides,
+        driverRideHistory: formattedRides,
       },
     });
   } catch (error) {
@@ -338,6 +342,7 @@ const updateDriverById = async (req, res) => {
       email: updateFields.email || existingDriver.email,
       aadharNumber: updateFields.aadharNumber || existingDriver.aadharNumber,
       panCardNumber: updateFields.panCardNumber || existingDriver.panCardNumber,
+      licenseNumber: updateFields.licenseNumber || existingDriver.licenseNumber,
 
       //✅ Preserve the existing guarantors by default
       guarantor1: existingDriver.guarantor1,
@@ -385,8 +390,8 @@ const updateDriverById = async (req, res) => {
  
     res.status(200).json({
       success:true,
-      message: "Driver updated successfully",
-      data: updatedDriver,
+      message: "Driver Details Updated Successfully",
+      updatedDriver,
     });
   } catch (error) {
     console.error("Update Driver Error:", error);
@@ -400,7 +405,7 @@ const updateDriverById = async (req, res) => {
     }
  
     res.status(500).json({
-      message: "Something went wrong while updating driver",
+      message: "Failed To Update Driver Details",
       error: error.message,
     });
   }
@@ -532,75 +537,36 @@ const blockDriverByAdmin = async (req, res) => {
   }
 };
 
-//✅ Get Driver Ride History
-const getDriverRideHistory = async (req, res) => {
-  try {
-    const { driverType } = req.driver; // Assume middleware sets this
-    const driverId = req.driver._id;
-
-    if (!driverId || !["admin", "auth"].includes(driverType)) {
-      return res.status(400).json({ message: "Invalid or missing driver info" });
-    }
-
-    let filter = {};
-
-    if (driverType === "admin") {
-      filter.adminDriver = driverId;
-    } else if (driverType === "auth") {
-      filter.authDriver = driverId;
-    }
-
-    const rides = await RentalRide.find(filter)
-      .sort({ createdAt: -1 })
-      .populate(driverType === "admin" ? "adminDriver" : "authDriver")
-      .populate("user", "name email")
-      .lean();
-
-    const rideHistory = rides.map((ride, index) => ({
-      date: new Date(ride.createdAt).toLocaleDateString("en-GB"),
-      customerName: ride.user?.name || "N/A",
-      time: ride.pickupLater?.pickupTime || "Now",
-      totalPrice: `₹${ride.fareEstimate?.total || 0} (${ride.paymentMethod})`,
-      pickupAddress: ride.pickupLocation,
-      dropAddress: ride.dropLocation || "N/A",
-    }));
-
-    return res.status(200).json({ success: true, data: rideHistory });
-  } catch (error) {
-    console.error("Error fetching ride history:", error);
-    return res.status(500).json({ success: false, message: "Server Error" });
-  }
-};
 
 //✅ Get Driver Ride History Details
-const getDriverRideHistoryDetails = async (req, res) => {
+const getViewDriverBookingRideHistoryDetails = async (req, res) => {
   try {
     const { driverId } = req.params;
-    const { fromDate, toDate, page = 1 } = req.query;
- 
+    let { from, to, page = 1, limit = 10 } = req.query;
+
+    page = parseInt(page);
+    limit = parseInt(limit);
+
+    const skip = (page - 1) * limit;
     const query = { assignedDriver: driverId };
- 
-    // Handle date filtering if both dates are provided
-    if (fromDate && toDate) {
-      const [fromDay, fromMonth, fromYear] = fromDate.split('/');
-      const [toDay, toMonth, toYear] = toDate.split('/');
- 
-      const startDate = new Date(`${fromYear}-${fromMonth}-${fromDay}T00:00:00.000Z`);
-      const endDate = new Date(`${toYear}-${toMonth}-${toDay}T23:59:59.999Z`);
- 
+
+    if (from && to) {
+      const [fromDay, fromMonth, fromYear] = from.split('/');
+      const [toDay, toMonth, toYear] = to.split('/');
+
+      const startDate = new Date(`${fromYear}-${fromMonth.padStart(2, '0')}-${fromDay.padStart(2, '0')}T00:00:00.000Z`);
+      const endDate = new Date(`${toYear}-${toMonth.padStart(2, '0')}-${toDay.padStart(2, '0')}T23:59:59.999Z`);
+
       query.createdAt = { $gte: startDate, $lte: endDate };
     }
- 
-    const limit = 10;
-    const skip = (Number(page) - 1) * limit;
- 
-    const totalRides = await RentalRide.countDocuments(query);
-    const rides = await RentalRide.find(query)
-      .sort({ createdAt: -1 })
+    const totalRides = await Ride.countDocuments(query);
+
+    const rides = await Ride.find(query)
+      .sort({ createdAt: -1 }) // Always newest rides first
       .skip(skip)
       .limit(limit)
       .populate("user", "fullName");
- 
+
     const formattedRides = rides.map((ride) => {
       const rideDate = new Date(ride.updatedAt || ride.createdAt);
       const date = rideDate.toLocaleDateString("en-GB");
@@ -609,8 +575,9 @@ const getDriverRideHistoryDetails = async (req, res) => {
         minute: "2-digit",
         hour12: true,
       });
- 
+
       return {
+        _rideId: ride._id,
         date,
         time,
         customerName: ride.user?.fullName || "N/A",
@@ -618,16 +585,22 @@ const getDriverRideHistoryDetails = async (req, res) => {
         paymentStatus: ride.paymentStatus,
         pickupAddress: ride.pickupLocation,
         dropAddress: ride.dropLocation,
+        createdAt: ride.createdAt,
+        updatedAt: ride.updatedAt,
       };
     });
- 
+
+    const totalPages = Math.ceil(totalRides / limit);
+
     return res.status(200).json({
       success: true,
-      message: "Driver ride history fetched successfully",
-      currentPage: Number(page),
-      totalPages: Math.ceil(totalRides / limit),
+      message: "Driver View Ride Booking History Fetched Successfully",
+      currentPage: page,
+      totalPages,
+      previous: page > 1,
+      next: page < totalPages,
       totalRides,
-      data: formattedRides,
+      driverBookingInfo: formattedRides,
     });
   } catch (error) {
     console.error("Ride history fetch error:", error);
@@ -638,6 +611,54 @@ const getDriverRideHistoryDetails = async (req, res) => {
   }
 };
 
+//✅ Get Driver Ride History
+const getParticularDriverRideHistoryById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Driver ID",
+      });
+    }
+
+    // Use assignedDriver field for both driver types
+    const rides = await Ride.find({ assignedDriver: id })
+      .sort({ createdAt: -1 })
+      .populate("assignedDriver") // Populate the driver info
+      .populate("user", "fullName email")
+      .lean();
+
+    const rideHistory = rides.map((ride) => ({
+      id: ride._id,
+      date: new Date(ride.createdAt).toLocaleDateString("en-GB"),
+      customerName: ride.user?.fullName || "N/A",
+      time: ride.pickupLater?.pickupTime || "Now",
+      totalPrice: `₹${ride.fareEstimate?.totalAmount || 0} (${ride.paymentMethod || 'N/A'})`,
+      pickupAddress: ride.pickupLocation || "N/A",
+      dropAddress: ride.dropLocation || "N/A",
+    }));
+
+    // console.log("Ride History:", rideHistory); // Debug log
+
+    return res.status(200).json({ 
+      success: true,
+      message: "Driver ride history fetched successfully",
+      rideHistory 
+    });
+  } catch (error) {
+    console.error("Error in getDriverRideHistory:", error);
+    return res.status(500).json({ 
+      success: false, 
+      message: "Failed to fetch driver ride history",
+      error: error.message // Include error message for debugging
+    });
+  }
+};
+
+
+
 module.exports = {
   addDriver,
   getAllDrivers,
@@ -645,6 +666,6 @@ module.exports = {
   updateDriverById,
   deleteDriverById,
   blockDriverByAdmin,
-  getDriverRideHistory,
-  getDriverRideHistoryDetails
+  getParticularDriverRideHistoryById,
+  getViewDriverBookingRideHistoryDetails
 };
