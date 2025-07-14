@@ -71,7 +71,7 @@ const AdminNotification = require("../../models/AdminModels/adminNotification.mo
             // amount,
             redeemStatus: "Pending",
             // redemptionMethod,
-            referenceId: redemptionRequest[0]._id,
+            redemptionId: redemptionRequest[0]._id,
             title: "Redemption Request Sent",
             message: `A driver sent a request to redeem ₹${amount} via ${redemptionMethod}.`,
             isRead: false,
@@ -87,11 +87,12 @@ const AdminNotification = require("../../models/AdminModels/adminNotification.mo
       // 6. Commit
       await session.commitTransaction();
    
-      res.status(200).json({
+      return res.status(200).json({
         success: true,
         message: "Redemption request created successfully",
         data: {
           requestId: redemptionRequest[0]._id,
+          upiId,
           amount,
           status: "Pending",
           redemptionMethod,
@@ -101,7 +102,7 @@ const AdminNotification = require("../../models/AdminModels/adminNotification.mo
     } catch (error) {
       await session.abortTransaction();
       console.error("Redemption error:", error);
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Failed to create redemption request",
         error: error.message,
@@ -118,14 +119,15 @@ const getDriverRedemptions = async (req, res) => {
         driverId: req.auth.id,
       }).sort({ createdAt: -1 });
    
-      res.status(200).json({
+      return res.status(200).json({
         success: true,
-        data: redemptions,
+        message:"Redeem Amount Transactions History Fetched Successfully",
+        redeemTransactionsHistory: redemptions,
       });
     } catch (error) {
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
-        message: "Failed to fetch redemption requests",
+        message: "Failed To Fetch Redeem Amount Transactions History",
         error: error.message,
       });
     }

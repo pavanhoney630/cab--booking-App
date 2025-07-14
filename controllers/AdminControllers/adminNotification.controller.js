@@ -283,17 +283,19 @@ const getRedeemAdminNotifications = async (req, res) => {
       notifications.map(async (notify) => {
         const { name, vehicleImage } = await getDriverDetails(
           notify.driverId,
-          notify.driverModel
+          notify.driverModel,
+          notify.redemptionId
         );
  
         return {
           _id: notify._id,
           driverName: name,
+          redeemId: notify.redemptionId,
           vehicleImage,
           title: notify.title,
           message: notify.message,
           isRead: notify.isRead,
-          createdAt: formatDate(noti.createdAt),
+          createdAt: formatDate(notify.createdAt),
         };
       })
     );
@@ -305,7 +307,8 @@ const getRedeemAdminNotifications = async (req, res) => {
  
     res.status(200).json({
       success: true,
-      data: filtered,
+      message: "Admin redeem notifications fetched successfully!",
+      redeemNotifications: filtered,
     });
   } catch (error) {
     console.error("Error fetching admin notifications:", error);
@@ -319,7 +322,7 @@ const getRedeemAdminNotifications = async (req, res) => {
 
 //✅ Respond to Redemption Request
 const respondToRedemptionRequest = async (req, res) => {
-  const { id } = req.params;
+  const { redeemId } = req.params;
   const { action, adminNotes } = req.body;
  
   if (!["Approved", "Deny"].includes(action)) {
@@ -330,7 +333,7 @@ const respondToRedemptionRequest = async (req, res) => {
   }
  
   try {
-    const request = await RedemptionRequest.findById(id);
+    const request = await RedemptionRequest.findById(redeemId);
     if (!request) {
       return res.status(404).json({
         success: false,
@@ -378,6 +381,28 @@ const respondToRedemptionRequest = async (req, res) => {
       }
     );
  
+    // ✅ Identify driver and send notification
+    let driverDoc = await DriverAuth.findById(request.driverId);
+    let driverModel = "DriverAuth";
+ 
+    if (!driverDoc) {
+      driverDoc = await Driver.findById(request.driverId);
+      driverModel = "Driver";
+    }
+ 
+    if (driverDoc) {
+      await driverNotificationModel.create({
+        fullName: driverDoc.fullName || driverDoc.name || "Driver",
+        driverId: driverDoc._id,
+        driverModel,
+        title: "Redemption Request Update",
+        message:
+          action === "Approved"
+            ? "Your redemption request has been approved and processed."
+            : "Your redemption request has been denied by admin.",
+      });
+    }
+ 
     res.status(200).json({
       success: true,
       message: `Redemption request ${action} successfully.`,
@@ -387,11 +412,12 @@ const respondToRedemptionRequest = async (req, res) => {
     console.error("Admin redemption response error:", err);
     res.status(500).json({
       success: false,
-      message: "Failed to respond to redemption request",
+      message: "Server error during admin redemption response",
       error: err.message,
     });
   }
 };
+ 
  
  
 

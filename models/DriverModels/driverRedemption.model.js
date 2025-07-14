@@ -20,7 +20,7 @@ const redemptionRequestSchema = new mongoose.Schema(
     },
     redeemStatus: {
       type: String,
-      enum: ["Pending", "Approved", "Rejected", "Processed"],
+      enum: ["Pending", "Approved", "Deny", "Processed"],
       default: "Pending"
     },
     redemptionMethod: {
@@ -31,7 +31,8 @@ const redemptionRequestSchema = new mongoose.Schema(
     upiDetails: {
       upiId: {
         type: String,
-        required: function() { return this.redemptionMethod === "UPI"; }
+        required: function() { return this.redemptionMethod === "UPI"; },
+        unique:true
       }
     },
     bankDetails: {

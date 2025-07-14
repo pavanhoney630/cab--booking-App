@@ -6,8 +6,8 @@ const {
     getAdminReadNotification,
     getAdminUnreadNotification,
     updateAdminStatusOfUnreadNotification,
- 
-  
+    getRedeemAdminNotifications,
+    respondToRedemptionRequest  
 } = require("../../controllers/AdminControllers/adminNotification.controller");
 const { upload } = require("../../config/cloudinary");
 const router = express.Router();
@@ -19,5 +19,6 @@ router.post("/createNotification", createNotification);
 router.get("/getReadNotification", getAdminReadNotification);
 router.get("/getUnreadNotification", getAdminUnreadNotification);
 router.put("/updateStatus/:id", updateAdminStatusOfUnreadNotification);
- 
+router.get("/getRedeemAdminNotifications", getRedeemAdminNotifications);
+router.put("/respondToRedemptionRequest/:redeemId", respondToRedemptionRequest);
 module.exports = router;

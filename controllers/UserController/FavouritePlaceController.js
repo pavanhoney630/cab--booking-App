@@ -24,12 +24,17 @@ const getAllFavouritePlaces = async (req, res) => {
   };
 
 //✅ Book Ride
-const bookRide = async(req, res) =>{
+const bookRide = async (req, res) => {
   try {
-    const {dropLocationId} = req.params;
+    const { pickupLocation } = req.body;
+    const {dropLocationId } = req.params;
     const userId = req.user._id;
 
-    const favoritePlace = await FavoritePlace.findOne({ _id: dropLocationId, user: userId })
+    // Check if favorite place belongs to this user
+    const favoritePlace = await FavoritePlace.findOne({
+      _id: dropLocationId,
+      user: userId,
+    });
 
     if (!favoritePlace) {
       return res.status(404).json({
@@ -38,19 +43,28 @@ const bookRide = async(req, res) =>{
       });
     }
 
+    // Update pickup location
+    favoritePlace.pickupLocation = pickupLocation;
+    await favoritePlace.save(); // FIXED: added await
+
     return res.status(200).json({
       success: true,
-      message: "Ride Booked successfully",
-      bookRide:{
-        _id:favoritePlace._id,
-        dropLocation:favoritePlace.location,
+      message: "Ride booked successfully",
+      bookRide: {
+        _id: favoritePlace._id,
+        dropLocation: favoritePlace.location,
+        pickupLocation: favoritePlace.pickupLocation,
       },
     });
   } catch (error) {
     console.error("Book Ride Error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
   }
-}
+};
 
 //✅Get Past Rides
 const getPastRides = async (req, res) => {

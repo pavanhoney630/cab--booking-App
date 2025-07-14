@@ -10,6 +10,10 @@ const favoritePlaceSchema = new Schema({
     type:String,
     required:true
   },
+  pickupLocation:{
+    type:String,
+    // required:true
+  },
   addedAt: {
     type: Date,
     default: Date.now

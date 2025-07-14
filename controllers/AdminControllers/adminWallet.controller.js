@@ -5,7 +5,7 @@ const DriverWallet = require("../../models/DriverModels/driverWallet.model");
 const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const DriverReward = require("../../models/DriverModels/driverReward.model");
-
+const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
  
  
  //✅ Get All Drivers List
@@ -287,12 +287,11 @@ const getDriverWalletDetails = async (req, res) => {
 //✅ Process Redemption Payment
 const processRedemptionPayment = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { redeemId } = req.params;
     const { amount, reason } = req.body;
  
     // Step 1: Find the redemption request
-    const request = await RedemptionRequest.findById(id);
-    console.log(request);
+    const request = await RedemptionRequest.findById(redeemId);
     if (!request) {
       return res.status(404).json({
         success: false,
@@ -342,6 +341,25 @@ const processRedemptionPayment = async (req, res) => {
       reward.balance -= finalAmount;
       if (reward.balance < 0) reward.balance = 0;
       await reward.save();
+    }
+ 
+      let driverDoc = await DriverAuth.findById(request.driverId);
+    let driverModel = "DriverAuth";
+ 
+    if (!driverDoc) {
+      driverDoc = await Driver.findById(request.driverId);
+      driverModel = "Driver";
+    }
+ 
+    if (driverDoc) {
+      await driverNotificationModel.create({
+        fullName: driverDoc.fullName || driverDoc.name || "Driver",
+        driverId: driverDoc._id,
+        driverModel,
+        title: "Redemption Paid",
+        message: `Your redemption amount of ₹${finalAmount} has been successfully paid.`,
+ 
+      });
     }
  
     return res.status(200).json({

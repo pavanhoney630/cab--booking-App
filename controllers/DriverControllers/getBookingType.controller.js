@@ -238,18 +238,18 @@ const handleDriverResponse = async (req, res) => {
     const { bookingId } = req.params;
     const { action, bookingType } = req.body;
     const driverId = req.auth?.id;
-
+ 
     if (!driverId) {
       return res.status(401).json({
         success: false,
         message: "Unauthorized: Driver ID missing",
       });
     }
-
-    // Check if driver is blocked
+ 
+    // ✅ Check if driver is blocked
     const driverAuth = await DriverAuth.findById(driverId);
     const adminDriver = await Driver.findById(driverId);
-
+ 
     if (
       (driverAuth && driverAuth.blockedStatus === "Blocked") ||
       (adminDriver && adminDriver.blockedStatus === "Blocked")
@@ -259,80 +259,96 @@ const handleDriverResponse = async (req, res) => {
         message: "Driver has been blocked by admin and cannot accept any rides",
       });
     }
-
+ 
     if (!bookingId || !action || !bookingType) {
       return res.status(400).json({
         success: false,
         message: "Booking ID, action, and booking type are required",
       });
     }
-
+ 
     if (!["Accept", "Deny"].includes(action)) {
       return res.status(400).json({
         success: false,
-        message: "Action must be either 'accept' or 'deny'",
+        message: "Action must be either 'Accept' or 'Deny'",
       });
     }
-
+ 
     if (!["Online", "Advance"].includes(bookingType)) {
       return res.status(400).json({
         success: false,
         message: "Booking type must be either 'Online' or 'Advance'",
       });
     }
-
+ 
     const Model = bookingType === "Advance" ? Booking : RentalRide;
     const booking = await Model.findById(bookingId);
-
+ 
     if (!booking) {
       return res.status(404).json({
         success: false,
         message: "Booking not found",
       });
     }
-
+ 
+    // ✅ Check if another driver already accepted
+    if (
+      booking.assignedDriver &&
+      booking.assignedDriver.toString() !== driverId.toString() &&
+      booking.bookingStatus === "Confirmed"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "This ride is already confirmed by another driver",
+      });
+    }
+ 
+    // ✅ Handle Deny
     if (action === "Deny") {
       await Model.findByIdAndUpdate(bookingId, {
         $addToSet: { deniedByDrivers: driverId },
+        bookingStatus: "Driver Cancelled",
       });
-
+ 
       return res.status(200).json({
         success: true,
         message: "Ride denied successfully",
       });
     }
-
-    // Action === 'accept'
+ 
+    // ✅ Handle Accept
     if (
       booking.assignedDriver &&
-      booking.assignedDriver.toString() !== driverId
+      booking.assignedDriver.toString() !== driverId.toString()
     ) {
       return res.status(400).json({
         success: false,
         message: "This ride is already assigned to another driver",
       });
     }
-
-    // Generate 4-digit OTP
+ 
     const otp = Math.floor(1000 + Math.random() * 9000);
-
+ 
     const updateData = {
       assignedDriver: driverId,
       otp,
+      bookingStatus: "Confirmed",
     };
-
+ 
     await Model.findByIdAndUpdate(bookingId, { $set: updateData });
-
+ 
     return res.status(200).json({
       success: true,
       message: "Ride accepted and assigned successfully",
       otp,
+      bookingStatus: "Confirmed",
     });
+ 
   } catch (error) {
-    console.error("Error in handleDriverResponse:", error);
+    console.error("Error in handleDriverResponse:", error.message);
     res.status(500).json({
       success: false,
-      message: "Internal Server Error",
+      message: "Failed to handle driver response",
       error: error.message,
     });
   }

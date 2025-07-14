@@ -46,6 +46,18 @@ const bookingSchema = new mongoose.Schema(
       match: [/\S+@\S+\.\S+/, "Driver email is invalid"],
     },
     
+    // Assigned driver reference (Driver OR DriverAuth)
+    assignedDriver: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: "driverModelType", // Dynamic reference to model
+      default: null,
+    },
+ 
+    driverModelType: {
+      type: String,
+      enum: ["Driver", "DriverAuth"],
+      default: null,
+    },
  
     // 📌 Booking Info
     pickupLocation: {
@@ -103,7 +115,7 @@ const bookingSchema = new mongoose.Schema(
     },
     bookingStatus: {
       type: String,
-      enum: ["Dropped", "In Process","Confirmed", "Cancelled"],
+      enum: ["Dropped", "In Process","Confirmed", "Cancelled" ,"Driver Cancelled"],
       default: "In Process",
     },
     // Add inside bookingSchema:
@@ -132,6 +144,17 @@ paymentLinkStatus: {
   type: String,
   enum: ["created", "paid", "cancelled", "expired"],
   default: "created",
+},
+ 
+deniedByDrivers: [
+  {
+    type: mongoose.Schema.Types.ObjectId,
+    refPath: "deniedByModel", // dynamic ref
+  },
+],
+deniedByModel: {
+  type: String,
+  enum: ["Driver", "DriverAuth"],
 },
  
     // 📌 System-level

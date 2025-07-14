@@ -36,13 +36,7 @@ const createBooking = async (req, res) => {
       finalPaymentDate,
     } = req.body;
  
-    // ✅ Validate bookingTime format
-    if (!bookingTime || typeof bookingTime !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid bookingTime. Use format like '10:30 AM'.",
-      });
-    }
+    customerMobileNo = customerMobileNo.toString();
  
     const fullDateTime = `${moment().format("YYYY-MM-DD")} ${bookingTime}`;
     if (!moment(fullDateTime, "YYYY-MM-DD hh:mm A", true).isValid()) {
@@ -52,31 +46,29 @@ const createBooking = async (req, res) => {
       });
     }
  
-    // ✅ Format time and date
     const formattedBookingTime = moment(fullDateTime, "YYYY-MM-DD hh:mm A").format("hh:mm A");
     const formattedBookingDate = moment(fullDateTime, "YYYY-MM-DD hh:mm A").format("DD-MM-YYYY");
  
-    // ✅ Format amounts
     const formatAmount = (value) => parseFloat(value || 0).toFixed(2);
     totalAmount = formatAmount(totalAmount);
     advancePayment = formatAmount(advancePayment);
     finalPayment = formatAmount(finalPayment);
  
-    // ✅ Find driver from either admin or auth model
-    const driverMobileNumber = Number(driverMobileNo);
-    const driver = await Driver.findOne({
-      driverName,
-      mobileNo: driverMobileNumber,
-      email: driverEmail,
-      isVerified: true,
-      isDeleted: false,
-    }) || await DriverAuth.findOne({
-      fullName: driverName,
-      mobileNo: driverMobileNumber,
-      email: driverEmail,
-      isVerified: true,
-      isDeleted: false,
-    });
+    const driver =
+      await Driver.findOne({
+        driverName,
+        mobileNo: Number(driverMobileNo),
+        email: driverEmail,
+        isVerified: true,
+        isDeleted: false,
+      }) ||
+      await DriverAuth.findOne({
+        fullName: driverName,
+        mobileNo: Number(driverMobileNo),
+        email: driverEmail,
+        isVerified: true,
+        isDeleted: false,
+      });
  
     if (!driver) {
       return res.status(400).json({
@@ -85,7 +77,9 @@ const createBooking = async (req, res) => {
       });
     }
  
-    // ✅ Validate vehicle type
+    const driverModelType = driver.fullName ? "DriverAuth" : "Driver";
+    const assignedDriver = driver._id;
+ 
     const vehicleTypeDoc = await vehicleTypeModel.findOne({ vehicleType: typeOfTaxi });
     if (!vehicleTypeDoc) {
       return res.status(400).json({
@@ -94,11 +88,9 @@ const createBooking = async (req, res) => {
       });
     }
  
-    // ✅ Validate customer (user)
-    const customerMobileNumber = Number(customerMobileNo);
     const user = await userModel.findOne({
       fullName: customerName,
-      phoneNumber: customerMobileNumber,
+      phoneNumber: Number(customerMobileNo),
       email: customerEmail,
       isVerified: true,
       isDeleted: false,
@@ -113,17 +105,16 @@ const createBooking = async (req, res) => {
  
     const bookingId = await generateUniqueBookingId();
  
-    // ✅ Prepare Razorpay fields
     let paymentLinkUrl = null;
     let paymentLinkId = null;
-    let paymentLinkStatus = null; // 📌 Added to track Razorpay link status
+    let paymentLinkStatus = null;
     let otp = null;
-    let paymentStatus = "Paid";   // 📌 Default is Paid (for Cash)
+    let paymentStatus = modeOfPayment === "Cash" ? "Paid" : "Pending";
+    let bookingStatus = "In Process";
  
     if (modeOfPayment === "Online") {
       otp = Math.floor(1000 + Math.random() * 9000);
  
-      // ✅ Create Razorpay Payment Link
       const paymentLink = await razorpay.paymentLink.create({
         amount: advancePayment * 100,
         currency: "INR",
@@ -131,7 +122,7 @@ const createBooking = async (req, res) => {
         description: `Advance payment for booking #${bookingId}`,
         customer: {
           name: customerName || "Customer",
-          contact: customerMobileNo.toString() || "",
+          contact: customerMobileNo,
           email: customerEmail || "",
         },
         notes: {
@@ -140,14 +131,14 @@ const createBooking = async (req, res) => {
           pickupLocation,
           otp: otp.toString(),
         },
-        callback_url: `${process.env.BASE_URL}/api/booking/payment/verify`, // 📌 Callback endpoint
+        callback_url: `${process.env.BASE_URL}/api/bookings/payment/verify`,
         callback_method: "get",
         options: {
           checkout: {
             name: "Taxi Booking",
             description: `Advance payment for your booking (₹${advancePayment})`,
             prefill: {
-              contact: customerMobileNo.toString(),
+              contact: customerMobileNo,
               email: customerEmail,
             },
             theme: {
@@ -157,20 +148,19 @@ const createBooking = async (req, res) => {
         },
       });
  
-      // ✅ Save Razorpay info
       paymentLinkUrl = paymentLink.short_url;
       paymentLinkId = paymentLink.id;
       paymentLinkStatus = paymentLink.status || "created";
-      paymentStatus = "Pending"; // 📌 Since payment is not done yet
+      paymentStatus = "Pending";
+      bookingStatus = "In Process";
     }
  
-    // ✅ Create and save new booking
     const newBooking = await Booking.create({
       bookingId,
       customerName,
       customerMobileNo,
       customerEmail,
-      driverName,
+      driverName: driver.fullName || driver.driverName,
       driverMobileNo,
       driverEmail,
       pickupLocation,
@@ -182,30 +172,32 @@ const createBooking = async (req, res) => {
       bookingType,
       bookingTime: formattedBookingTime,
       bookingDate: formattedBookingDate,
-      bookingStatus: "In Process", // 📌 Always defaulting to In Process
       advancePayment,
       advancePaymentDate: advancePaymentDate
         ? moment(advancePaymentDate, "DD-MM-YYYY").format("ddd MMM DD YYYY")
-        : null, // 📌 Parse only if provided
+        : "",
       finalPayment,
       finalPaymentDate: finalPaymentDate
-        ? moment(finalPaymentDate, "DD-MM-YYYY").toDate()
-        : null,
-      paymentLinkUrl,       // 📌 Added
-      paymentLinkId,        // 📌 Added
-      paymentLinkStatus,    // 📌 Added
-      otp,                  // 📌 Added for validation
-      paymentStatus,        // 📌 Set status for Cash or Online
+        ? moment(finalPaymentDate, "DD-MM-YYYY").format("ddd MMM DD YYYY")
+        : "",
+      assignedDriver,
+      driverModelType,
+      otp: otp || null,
+      paymentStatus,
+      paymentLinkUrl,
+      paymentLinkId,
+      paymentLinkStatus,
+      bookingStatus,
     });
  
-    // ✅ Respond with booking + link if online
     return res.status(201).json({
       success: true,
       message: "Booking created successfully",
       booking: newBooking,
-      ...(modeOfPayment === "Online" && paymentLinkUrl && { AdvancePaymentLink: paymentLinkUrl }),
+      ...(modeOfPayment === "Online" && paymentLinkUrl && {
+        AdvancePaymentLink: paymentLinkUrl,
+      }),
     });
- 
   } catch (error) {
     console.error("Error creating booking:", error.message);
     return res.status(500).json({
@@ -248,14 +240,14 @@ const verifyAdvancePayment = async (req, res) => {
     booking.razorpayAdvancePaymentId = razorpay_payment_id;
     booking.paymentLinkStatus = razorpay_link_status;
     booking.paymentStatus = "Advance Paid";
-    booking.bookingStatus = "Confirmed";
+    // booking.bookingStatus = "Confirmed";
     booking.advancePaymentDate = moment().format("ddd MMM DD YYYY");
  
     await booking.save();
  
     return res.status(200).json({
       success: true,
-      message: "Advance payment verified successfully. Booking is now confirmed.",
+      message: "Advance payment verified successfully.",
       booking,
     });
  
@@ -263,7 +255,7 @@ const verifyAdvancePayment = async (req, res) => {
     console.error("Error verifying payment:", error.message);
     return res.status(500).json({
       success: false,
-      message: "Server error while verifying payment.",
+      message: "Failed to verify advance payment.",
       error: error.message,
     });
   }
@@ -562,14 +554,58 @@ const updateBooking = async (req, res) => {
   try {
     const { id } = req.params;
  
-  
     const {
-      bookingId,
       driverName,
       driverMobileNo,
       driverEmail,
       ...filteredBody
     } = req.body;
+ 
+    // ✅ Prevent accidental bookingId overwrite
+    delete filteredBody.bookingId;
+ 
+    // ✅ Check if new driver info is provided for reassignment
+    let assignedDriver = null;
+    let driverModelType = null;
+ 
+    if (driverName && driverMobileNo && driverEmail) {
+      const newDriver =
+        await Driver.findOne({
+          driverName,
+          mobileNo: Number(driverMobileNo),
+          email: driverEmail,
+          isVerified: true,
+          isDeleted: false,
+        }) ||
+        await DriverAuth.findOne({
+          fullName: driverName,
+          mobileNo: Number(driverMobileNo),
+          email: driverEmail,
+          isVerified: true,
+          isDeleted: false,
+        });
+ 
+      if (!newDriver) {
+        return res.status(400).json({
+          success: false,
+          message: "New driver not found. Ensure correct name, mobile, and email.",
+        });
+      }
+ 
+      assignedDriver = newDriver._id;
+      driverModelType = newDriver.fullName ? "DriverAuth" : "Driver";
+ 
+      // ✅ Add driver fields to update
+      filteredBody.driverName = newDriver.fullName || newDriver.driverName;
+      filteredBody.driverMobileNo = driverMobileNo;
+      filteredBody.driverEmail = driverEmail;
+      filteredBody.assignedDriver = assignedDriver;
+      filteredBody.driverModelType = driverModelType;
+ 
+      // ✅ Reset status and denied list on reassignment
+      filteredBody.bookingStatus = "In Process";
+      filteredBody.deniedByDrivers = [];
+    }
  
     const updatedBooking = await Booking.findByIdAndUpdate(id, filteredBody, {
       new: true,

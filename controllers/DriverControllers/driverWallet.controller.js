@@ -2,7 +2,7 @@
 
 const DriverWallet = require("../../models/DriverModels/driverWallet.model")
 const DriverReward = require("../../models/DriverModels/driverReward.model")
-
+const { dateFormatFunc } = require("../../utils/driverHelper");
 
 //✅ Get Driver Wallet 
 const getDriverWallet = async (req, res) => {
@@ -21,39 +21,29 @@ const getDriverWallet = async (req, res) => {
     } else if (filter === "Debit") {
       query.$or = [
         { transactionType: "Penalty" },
-        { transactionType: "RedeemRequest" },
+        { transactionType: "RedeemPaid" },
       ];
+    } else if (filter === "Cancel") {
+      query.transactionType = "Penalty";
+      query.notes = { $regex: /ride cancelation/i };
     } else if (filter === "All") {
-      // For "All" filter, show all transactions but only Credit with Online payment
+      // ✅ Exclude RedeemRequest and only show Credit with Online payment
       query.$or = [
-        // All transaction types except Credit
-        { transactionType: { $nin: ["Credit"] } },
-        // OR Credit transactions with Online payment
         { transactionType: "Credit", paymentMethod: "Online" },
+        { transactionType: { $nin: ["Credit", "RedeemRequest"] } },
       ];
-    }
-    // else if (filter === "Cancel") {
-    //   query.transactionType = "Penalty";
-    //   query.notes = { $regex: /ride cancelation/i };
-    // }
-    else if (
-      [
-        "Credit",
-        "Debit",
-        "Bonus",
-        "Penalty",
-        "RedeemRequest",
-        "RedeemPaid",
-      ].includes(filter)
+    } else if (
+      ["Credit", "Debit", "Bonus", "Penalty", "Cancel", "RedeemPaid"].includes(
+        filter
+      )
     ) {
       query.transactionType = filter;
     }
-    // For "All", no additional filtering needed
  
-    // Get wallet balance
+    // ✅ Get wallet balance
     const reward = (await DriverReward.findOne({ driverId })) || { balance: 0 };
  
-    // Get filtered transactions for display
+    // ✅ Get filtered transactions
     const transactions = await DriverWallet.find(query)
       .sort({ createdAt: -1 })
       .populate({
@@ -65,45 +55,44 @@ const getDriverWallet = async (req, res) => {
         },
       });
  
-    // Format the response
+    // ✅ Format transactions
     const formattedTransactions = transactions.map((tx) => {
       const transactionData = {
         _id: tx._id,
         transactionType: tx.transactionType,
         amount: tx.amount,
         distance: tx.rideId?.distance,
-        createdAt: datFormatFunc(tx.createdAt),
+        createdAt: dateFormatFunc(tx.createdAt),
         notes: tx.notes,
       };
  
-      // Add user data if available through rideId
-      if (tx.rideId?.userId) {
+      if (tx.rideId?.user) {
         transactionData.user = {
-          fullName: tx.rideId.userId.fullName,
-          image: tx.rideId.userId.image,
+          fullName: tx.rideId.user.fullName,
+          image: tx.rideId.user.image,
         };
       }
  
       return transactionData;
     });
  
-    res.status(200).json({
+  return res.status(200).json({
       success: true,
-      data: {
+      message:"Driver Wallet Transactions History Fetched Successfully",
+      driverWalletTransactionsHistory: {
         walletBalance: reward.balance,
         transactions: formattedTransactions,
       },
     });
   } catch (error) {
     console.error("Driver Wallet Fetch Error:", error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to fetch transactions",
       error: error.message,
     });
   }
 };
- 
 
 //✅ Get Driver Wallet By ID
 const getDriverWalletById = async (req, res) => {
@@ -111,6 +100,12 @@ const getDriverWalletById = async (req, res) => {
     const driverId = req.auth?.id;
     const { walletId } = req.params;
  
+    if (!driverId) {
+      return res.status(400).json({
+        success: false,
+        message: "Unauthorized No Token Provided",
+      });
+    }
     if (!walletId) {
       return res.status(400).json({
         success: false,
@@ -140,13 +135,13 @@ const getDriverWalletById = async (req, res) => {
         transactionId: tx?.transactionId,
         transactionAmount: tx.rideId?.fareEstimate?.pendingAmount || tx.amount,
         totalAmount: tx.rideId?.fareEstimate?.pendingAmount || tx.amount,
-        date: datFormatFunc(tx.createdAt),
+        date: dateFormatFunc(tx.createdAt),
         ...(tx.paymentMethod && { paymentMethod: tx.paymentMethod }),
         ...(tx.notes && { notes: tx.notes }),
       },
       ...(tx.rideId && {
         rideDetail: {
-          rideDate: datFormatFunc(tx.rideId?.createdAt || tx.createdAt),
+          rideDate: dateFormatFunc(tx.rideId?.createdAt || tx.createdAt),
           ...(tx.rideId?.pickupLocation && {
             pickupLocation: tx.rideId.pickupLocation,
           }),
@@ -190,7 +185,8 @@ const getDriverWalletById = async (req, res) => {
  
     res.status(200).json({
       success: true,
-      data: response,
+      message:"Driver Wallet Transaction Details Fetched Successfully",
+      walletTransactionDetails: response,
     });
   } catch (error) {
     console.error("Driver Wallet Fetch by ID Error:", error);
