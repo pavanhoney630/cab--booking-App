@@ -107,7 +107,8 @@ const addDriver = async (req, res) => {
       vehicleRCImage: vehicleRCImage[0].path,
       otherDocuments: otherDocumentsPaths,
       guarantor1,
-      guarantor2
+      guarantor2,
+      isVerified: true,
     });
     
  

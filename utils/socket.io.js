@@ -1,98 +1,161 @@
 const socketio = require('socket.io');
-const messageModel = require('../models/ChatModel/messages.model');
-const ticketModel = require('../models/AdminModels/ticket.model');
- 
- 
+const Message = require('../models/ChatModel/messages.model');
+const DriverUserMessage = require('../models/ChatModel/driverUserChat.model');
+
 let io;
- 
+
 const initializeSocket = (server) => {
   io = socketio(server, {
     cors: {
       origin: ["http://localhost:5173"],
       methods: ["GET", "POST"],
-      
-    }
+    },
   });
- 
+
   io.on('connection', (socket) => {
-    console.log(`New client connected: ${socket.id}`);
- 
-    // Join user/driver specific room
+    // console.log(✅ New client connected: ${socket.id});
+
+    socket.onAny((event, ...args) => {
+      // console.log(📡 EVENT: ${event}, args);
+    });
+
+    // 🔹 Admin/User/Support Chat (Ticket Based)
     socket.on('joinChat', async (data) => {
       try {
-        const { userId, userType } = data;
-        
-        if (!userId || !userType || !['User', 'Driver'].includes(userType)) {
-          return socket.emit('error', { message: 'Invalid user data' });
+        const { userId, userType, room: ticketId } = data;
+        if (!userId || !userType || !ticketId) {
+          return socket.emit('error', { message: 'Missing userId, userType, or ticketId' });
         }
- 
-        const roomName = `${userType}_${userId}`;
-        socket.join(roomName);
-        console.log(`${userType} ${userId} joined chat room`);
- 
-        // Mark messages as read
-        await messageModel.updateMany(
-          { 
-            receiver: userId, 
-            receiverModel: userType,
-            read: false 
-          },
+
+        socket.join(ticketId);
+        // console.log(🛎️ ${userType} [${userId}] joined ticket room: ${ticketId});
+
+        // ✅ Mark unread messages as read when user joins the ticket
+        await Message.updateMany(
+          { receiverId: userId, ticketId, read: false },
           { $set: { read: true } }
         );
- 
-        socket.emit('joinedChat', { success: true });
+
+        socket.emit('joinedChat', { success: true, room: ticketId });
       } catch (error) {
-        console.error('Join chat error:', error);
+        console.error('❌ Join chat error:', error);
         socket.emit('error', { message: 'Failed to join chat' });
       }
     });
- 
-    // Handle message sending
+
     socket.on('sendMessage', async (data) => {
       try {
-        const { senderId, senderType, receiverId, receiverType, content } = data;
-        
-        // Validate input
-        if (!senderId || !senderType || !receiverId || !receiverType || !content) {
+        const {
+          senderId, senderType, receiverId, receiverType, content, ticketId
+        } = data;
+
+        if (!senderId || !senderType || !receiverId || !receiverType || !content || !ticketId) {
           return socket.emit('error', { message: 'Missing required fields' });
         }
- 
-        if (!['User', 'Driver'].includes(senderType) || !['User', 'Driver'].includes(receiverType)) {
+
+        const validTypes = ['User', 'Driver', 'Support'];
+        if (!validTypes.includes(senderType) || !validTypes.includes(receiverType)) {
           return socket.emit('error', { message: 'Invalid user types' });
         }
- 
-        // Create and save message
+
         const newMessage = new Message({
-          sender: senderId,
-          senderModel: senderType,
-          receiver: receiverId,
-          receiverModel: receiverType,
-          content,
-          read: false
+          senderId, senderType, receiverId, receiverType, content, ticketId, read: false,
         });
-        
+
         const savedMessage = await newMessage.save();
-        
-        // Emit to sender
-        const senderRoom = `${senderType}_${senderId}`;
-        io.to(senderRoom).emit('newMessage', savedMessage);
-        
-        // Emit to receiver
-        const receiverRoom = `${receiverType}_${receiverId}`;
-        io.to(receiverRoom).emit('newMessage', savedMessage);
-        
+        io.to(ticketId).emit('newMessage', savedMessage);
+        // console.log(📤 Message sent to ticket room [${ticketId}], savedMessage);
       } catch (error) {
-        console.error('Message send error:', error);
+        console.error('❌ Message send error:', error);
         socket.emit('error', { message: 'Failed to send message' });
       }
     });
- 
-    socket.on('disconnect', () => {
-      console.log(`Client disconnected: ${socket.id}`);
+
+    // 🔹 Driver ↔ User Chat (Booking Based)
+    socket.on('joinDriverUserChatRoom', async (data) => {
+      const { bookingId, userId, userType } = data;
+
+      if (!bookingId || !userId || !userType) {
+        console.log("❌ Missing join data:", data);
+        return socket.emit('error', { message: 'Missing bookingId, userId, or userType' });
+      }
+
+      socket.join(bookingId);
+      // console.log(✅ ${userType} [${userId}] joined booking room: ${bookingId});
+
+      // ✅ Mark unread driver-user messages as read
+      await DriverUserMessage.updateMany(
+        { bookingId, receiverId: userId, read: false },
+        { $set: { read: true } }
+      );
+    });
+
+    socket.on('driverUserChat', async (data) => {
+      try {
+        console.log("📥 Received driverUserChat from frontend:", data);
+
+        const { bookingId, senderId, senderType, receiverId, receiverType, content } = data;
+
+        if (!bookingId || !senderId || !senderType || !receiverId || !receiverType || !content) {
+          return socket.emit('error', { message: 'Missing driver-user chat fields' });
+        }
+
+        const newChat = new DriverUserMessage({
+          bookingId,
+          senderId,
+          senderType,
+          receiverId,
+          receiverType,
+          content,
+          read: false
+        });
+
+        const savedChat = await newChat.save();
+
+        const enrichedMessage = {
+          ...savedChat.toObject(),
+          createdAt: savedChat.createdAt || new Date()
+        };
+
+        io.to(bookingId).emit('receiveDriverUserChat', enrichedMessage);
+        // console.log(📤 Emitted driver-user message to [${bookingId}], enrichedMessage);
+      } catch (error) {
+        console.error('❌ Driver-user chat error:', error);
+        socket.emit('error', { message: 'Failed to send driver-user message' });
+      }
+    });
+
+    // ⚠️ These manual read marking events are now optional — handled automatically
+    // You may remove them if unused:
+    socket.on("markMessagesAsRead", async ({ ticketId, readerId }) => {
+      try {
+        await Message.updateMany(
+          { ticketId, receiverId: readerId, read: false },
+          { $set: { read: true } }
+        );
+        socket.emit("messagesMarkedRead", { ticketId });
+      } catch (error) {
+        console.error("❌ Error marking messages as read:", error);
+      }
+    });
+
+    socket.on('markDriverUserChatAsRead', async ({ bookingId, readerId }) => {
+      try {
+        await DriverUserMessage.updateMany(
+          { bookingId, receiverId: readerId, read: false },
+          { $set: { read: true } }
+        );
+        socket.emit("driverUserMessagesMarkedRead", { bookingId });
+      } catch (error) {
+        console.error("❌ Error marking driver-user messages as read:", error);
+      }
     });
   });
- 
+
   return io;
 };
- 
-module.exports = { initializeSocket, getIO: () => io };
+
+module.exports = {
+  initializeSocket,
+  getIO: () => io,
+};

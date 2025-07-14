@@ -56,7 +56,7 @@ const getTickets = async (req, res) => {
  
     return res.status(200).json({ 
      success: true,
-     message: 'Tickets fetched successfully',
+     message: 'All Tickets fetched successfully',
      tickets
      });
   } catch (err) {
@@ -98,7 +98,10 @@ const sendMessage = async (req, res) => {
  
     await newMessage.save();
  
-    res.status(201).json({ success: true, message: newMessage });
+    res.status(201).json({ 
+      success: true, 
+      message: 'Message sent successfully',
+      newMessage });
  
   } catch (err) {
     console.error("Message send error:", err);

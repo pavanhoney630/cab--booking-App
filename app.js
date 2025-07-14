@@ -51,9 +51,7 @@ const userRideDetailsRoutes = require("./routes/userRoutes/userRideDetails.route
 const userHelpSupportRoutes = require("./routes/userRoutes/userHelpSupport.routes");
 
 // Chat Routes
-const chatRoutes = require("./routes/userRoutes/userChat.routes");
-const driverChatRoutes = require("./routes/DriverRoutes/driverChat.routes");
-
+const driverUserChatRoutes = require("./routes/ChatRoutes/driverUserChat.routes");
 //✅ Admin 
 app.use("/api/admin", adminRoutes);
 app.use("/api", settingsRoutes);
@@ -66,11 +64,11 @@ app.use("/api/ticket", ticketRoutes);
 app.use("/api/booking", bookingRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/vehicleType", vehicleTypeRoutes);
-app.use("/api/ticket", adminHelpSupportRoutes);
+app.use("/api", adminHelpSupportRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/wallet", adminWalletRoutes);
 
-// Driver
+//✅ Driver
 app.use("/api/driverAuth", driverAuthRoutes);
 app.use("/api/driverNotification", driverNotificationRoutes);
 app.use("/api/rideDetails", OngoingRideDetails);
@@ -79,7 +77,7 @@ app.use("/api", getBookingType);
 app.use("/api", driverWalletRoutes);
 app.use("/api", driverHelpSupportRoutes);
 
-// User
+//✅ User
 app.use("/api/user", userRoutes);
 app.use("/api/ride", rideRoutes);
 app.use("/api/savePlaces", savePlacesRoutes);
@@ -93,8 +91,7 @@ app.use("/api/issue", issueRoutes);
 app.use("/api/rideDetails", userRideDetailsRoutes);
 app.use("/api/HelpSupport", userHelpSupportRoutes);
 
-// Chat
-app.use("/api/userChat", chatRoutes);
-app.use("/api/driverChat", driverChatRoutes);
+//✅ Chat Routes
+
 
 module.exports = app;

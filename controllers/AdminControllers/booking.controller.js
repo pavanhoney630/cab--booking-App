@@ -724,7 +724,7 @@ const getAllPreviousBooking = async (req, res) => {
   }
 };
 
-
+// ✅ Get Particular User Booking
 const getParticularUserBooking = async (req, res) => {
   try {
 
@@ -791,10 +791,14 @@ const getPreviousBookingById = async (req, res) => {
 
 
 // ✅ DropDown API For Booking Type
-const getBookingTypeOptions = (req, res) => {
+const getBookingTypeOptions = async(req, res) => {
   try {
-    const options = ["Online Booking", "Advance Booking"];
-    return res.status(200).json({ success: true, options });
+   const bookingType = Booking.schema.path('bookingType').enumValues;
+    return res.status(200).json({ 
+      success: true,
+      message: "Booking Type Options retrieved successfully",
+       bookingType 
+      });
   } catch (error) {
     console.error(error);
     return res.status(500).json({
@@ -806,10 +810,14 @@ const getBookingTypeOptions = (req, res) => {
 };
 
 // ✅ DropDown API For Booking Status
-const getBookingStatusOptions = (req, res) => {
+const getBookingStatusOptions = async(req, res) => {
   try {
-    const options = ["Dropped", "In Process", "Cancelled"];
-    return res.status(200).json({ success: true, options });
+    const options = Booking.schema.path('bookingStatus').enumValues;
+    return res.status(200).json({ 
+      success: true,
+      message: "Booking Status Options retrieved successfully",
+      bookingStatusOptions: options 
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({

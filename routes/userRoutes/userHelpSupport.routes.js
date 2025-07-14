@@ -15,8 +15,8 @@ const { userValidateToken } = require('../../middlewares/user.middleware');
 router.post('/raise-ticket', userValidateToken,raiseTicket);
 router.get('/getTickets',userValidateToken, getTickets);
 // router.get('/ticket/:ticketId/messages',userValidateToken, getTicketMessages);
-router.post('/message/:ticketId',userValidateToken, sendMessage);
-router.put('/status/:ticketId', userValidateToken, updateTicketStatus);
+router.post('/sendMessage/:ticketId',userValidateToken, sendMessage);
+router.put('/updateStatus/:ticketId', userValidateToken, updateTicketStatus);
  
 module.exports = router;
  

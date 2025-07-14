@@ -27,14 +27,22 @@ const ticketSchema = new mongoose.Schema({
   },
   driverId: {
     type: mongoose.Schema.Types.ObjectId,
-    required: true,
+    // required: true,
     userType:"Driver",
     ref:"Driver"
   },
+  driverAuthId: {
+    type: mongoose.Schema.Types.ObjectId,
+    // required: true,
+    userType:"DriverAuth",
+    ref:"DriverAuth"
+  },
+
+
  
   userType: {
     type: String,
-    enum: ['User', 'Driver', 'AdminAdded', 'SelfRegistered'],
+    enum: ['User', 'Driver', 'DriverAuth'],
     required: true
   },
  

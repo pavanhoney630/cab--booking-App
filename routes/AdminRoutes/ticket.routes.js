@@ -3,11 +3,13 @@ const router = express.Router();
 const {
   getAllTickets,
   getMessagesByTicketId,
-  updateTicketStatus
+  updateTicketStatus,
+  GetalluserType
 } = require('../../controllers/AdminControllers/ticket.controller');
  
-router.get('/getTickets', getAllTickets);
-router.get('/messages/:id', getMessagesByTicketId);
-router.put('/:id/status', updateTicketStatus);
+router.get('/getAllTickets', getAllTickets);
+router.get('/getMessagesById/:id', getMessagesByTicketId);
+router.put('/updatedTicketStatus/:ticketId', updateTicketStatus);
+router.get('/getAllUserType', GetalluserType);
  
 module.exports = router;
