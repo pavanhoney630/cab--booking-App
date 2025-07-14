@@ -8,33 +8,68 @@ const FavoritePlace = require("../../models/UserModels/favouritePlace.model");
 const addRatings = async (req, res) => {
   try {
     const { rideId } = req.params;
-    const { rating } = req.body;
+    const { rating, review } = req.body;
 
-    if (!rideId || !rating) {
-      return res.status(400).json({ success: false, message: "Invalid rideId or rating" });
+
+    const hasRating = rating !== undefined && rating !== null;
+    const hasReview = typeof review === "string" && review.trim() !== "";
+
+    if (!rideId || (!hasRating && !hasReview)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide at least a rating or review",
+      });
     }
 
-    const ratings = await Ride.findById(rideId).select("ratings");
-    if (!ratings) {
-      return res.status(404).json({ success: false, message: "Ride not found" });
-    }
-    if (ratings.ratings) {
-      return res.status(400).json({ success: false, message: "Ride already rated" });
+
+    const ride = await Ride.findById(rideId).select("ratings review");
+
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
     }
 
-    ratings.ratings = rating;
-    await ratings.save();
+
+    if (
+      ride.ratings !== 0 &&
+      ride.ratings !== undefined &&
+      ride.review &&
+      ride.review.trim() !== ""
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride already rated and reviewed",
+      });
+    }
+
+
+    if (hasRating && (ride.ratings === 0 || ride.ratings === undefined)) {
+      ride.ratings = rating;
+    }
+
+    if (hasReview && (!ride.review || ride.review.trim() === "")) {
+      ride.review = review.trim();
+    }
+
+    await ride.save();
 
     return res.status(200).json({
       success: true,
-      message: "Ride rated successfully",
-      ratings
+      message: "Rating/review submitted successfully",
+      rating: ride.ratings,
+      review: ride.review,
+
     });
   } catch (error) {
-    console.log(error);
-    return res.status(500).json({ success: false, message: "Failed to add ratings" });
+    console.error("Error in addRatings:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add rating/review",
+    });
   }
-}
+};
 
 //✅ Get Upcoming Ride Details
 const getUpcomingRideById = async (req, res) => {
@@ -100,14 +135,14 @@ const getUpcomingRideById = async (req, res) => {
     };
 
     return res.status(200).json({
-      success:true,
-      message:"Upcoming ride details fetched successfully",
+      success: true,
+      message: "Upcoming ride details fetched successfully",
       ride: upcomingRideDetails
-     });
+    });
 
   } catch (error) {
     console.error("Error in getUpcomingRideById:", error);
-    return res.status(500).json({success:false, message: "Failed to fetch upcoming ride details" });
+    return res.status(500).json({ success: false, message: "Failed to fetch upcoming ride details" });
   }
 };
 
@@ -529,7 +564,7 @@ const addFavouriteLocation = async (req, res) => {
 };
 
 //✅ DropDown Api For Cancel Reason
-const getCancelReason = async(req, res) =>{
+const getCancelReason = async (req, res) => {
   try {
     const cancelReason = ["Plan Change", "High Price", "Others"];
     return res.status(200).json({
@@ -537,7 +572,7 @@ const getCancelReason = async(req, res) =>{
       message: "Cancel reason fetched successfully",
       cancelReason
     });
-    
+
   } catch (error) {
     console.error("Error in getCancelReason:", error);
     return res.status(500).json({
