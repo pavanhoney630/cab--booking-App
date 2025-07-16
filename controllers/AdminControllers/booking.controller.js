@@ -553,22 +553,25 @@ const getBookingById = async (req, res) => {
 const updateBooking = async (req, res) => {
   try {
     const { id } = req.params;
- 
+
     const {
       driverName,
       driverMobileNo,
       driverEmail,
+      reassignDriver, // 👈 Optional flag for reassignment
       ...filteredBody
     } = req.body;
- 
-    // ✅ Prevent accidental bookingId overwrite
+
+    // ✅ Prevent accidental overwrite
     delete filteredBody.bookingId;
- 
-    // ✅ Check if new driver info is provided for reassignment
-    let assignedDriver = null;
-    let driverModelType = null;
- 
-    if (driverName && driverMobileNo && driverEmail) {
+
+    // ✅ Manual update of driver fields without reassignment
+    if (driverName) filteredBody.driverName = driverName;
+    if (driverMobileNo) filteredBody.driverMobileNo = driverMobileNo;
+    if (driverEmail) filteredBody.driverEmail = driverEmail;
+
+    // ✅ Only reassign if explicitly requested
+    if (reassignDriver && driverName && driverMobileNo && driverEmail) {
       const newDriver =
         await Driver.findOne({
           driverName,
@@ -584,41 +587,32 @@ const updateBooking = async (req, res) => {
           isVerified: true,
           isDeleted: false,
         });
- 
+
       if (!newDriver) {
         return res.status(400).json({
           success: false,
           message: "New driver not found. Ensure correct name, mobile, and email.",
         });
       }
- 
-      assignedDriver = newDriver._id;
-      driverModelType = newDriver.fullName ? "DriverAuth" : "Driver";
- 
-      // ✅ Add driver fields to update
-      filteredBody.driverName = newDriver.fullName || newDriver.driverName;
-      filteredBody.driverMobileNo = driverMobileNo;
-      filteredBody.driverEmail = driverEmail;
-      filteredBody.assignedDriver = assignedDriver;
-      filteredBody.driverModelType = driverModelType;
- 
-      // ✅ Reset status and denied list on reassignment
+
+      filteredBody.assignedDriver = newDriver._id;
+      filteredBody.driverModelType = newDriver.fullName ? "DriverAuth" : "Driver";
       filteredBody.bookingStatus = "In Process";
       filteredBody.deniedByDrivers = [];
     }
- 
+
     const updatedBooking = await Booking.findByIdAndUpdate(id, filteredBody, {
       new: true,
       runValidators: true,
     });
- 
+
     if (!updatedBooking) {
       return res.status(404).json({
         success: false,
         message: "Booking not found",
       });
     }
- 
+
     return res.status(200).json({
       success: true,
       message: "Booking updated successfully",
@@ -633,6 +627,7 @@ const updateBooking = async (req, res) => {
     });
   }
 };
+
 
 // ✅  Delete Booking 
 const deleteBooking = async (req, res) => {

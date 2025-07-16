@@ -4,6 +4,7 @@ const {
     getDriverReadNotifications,
     getDriverUnreadNotifications,
     updateDriverStatusOfUnreadNotification,
+    getAllDriverNotifications,
  
 } = require("../../controllers/DriverControllers/driverNotification.controller");
 const{driverAuthToken} = require("../../middlewares/driver.middleware")
@@ -29,6 +30,12 @@ router.put(
     "/updateStatus/:id",
     driverAuthToken,
     updateDriverStatusOfUnreadNotification
+);
+
+router.get(
+    "/getAllNotification",
+    driverAuthToken,
+    getAllDriverNotifications
 );
 
  
