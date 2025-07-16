@@ -4,6 +4,7 @@ const Cab = require("../../models/AdminModels/cab.model");
 const Driver = require("../../models/AdminModels/driver.model");
 const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const UserNotification = require("../../models/UserModels/userNotification.model");
+const adminNotificationModel = require("../../models/AdminModels/adminNotification.model");
 const mongoose = require("mongoose");
 
 //✅ Get Booking Type
@@ -40,7 +41,7 @@ const getBookingsByType = async (req, res) => {
 
     // ✅ Get driver's cabs directly using the driver's ObjectId
     const matchingCabs = await Cab.find({
-      driverName: driverObjId,
+      // driverName: driverObjId,
       isDeleted: false,
     });
 
@@ -63,6 +64,7 @@ const getBookingsByType = async (req, res) => {
       type === "Advance"
         ? Booking.find({
             bookingType: "Advance Booking",
+            bookingStatus: "In Process",
             $or: [
               {
                 bookingStatus: "In Process",
@@ -85,6 +87,7 @@ const getBookingsByType = async (req, res) => {
       type === "Online"
         ? RentalRide.find({
             bookingType: "Online Booking",
+            rideStatus: "Ongoing",
             $or: [
               {
                 rideStatus: "Ongoing",
@@ -239,6 +242,7 @@ const handleDriverResponse = async (req, res) => {
     const { action, bookingType } = req.body;
     const driverId = req.auth?.id;
  
+    // ✅ Validate driver ID
     if (!driverId) {
       return res.status(401).json({
         success: false,
@@ -247,12 +251,14 @@ const handleDriverResponse = async (req, res) => {
     }
  
     // ✅ Check if driver is blocked
-    const driverAuth = await DriverAuth.findById(driverId);
-    const adminDriver = await Driver.findById(driverId);
+    const [driverAuth, adminDriver] = await Promise.all([
+      DriverAuth.findById(driverId),
+      Driver.findById(driverId),
+    ]);
  
     if (
-      (driverAuth && driverAuth.blockedStatus === "Blocked") ||
-      (adminDriver && adminDriver.blockedStatus === "Blocked")
+      (driverAuth?.blockedStatus === "Blocked") ||
+      (adminDriver?.blockedStatus === "Blocked")
     ) {
       return res.status(403).json({
         success: false,
@@ -260,6 +266,7 @@ const handleDriverResponse = async (req, res) => {
       });
     }
  
+    // ✅ Validate input
     if (!bookingId || !action || !bookingType) {
       return res.status(400).json({
         success: false,
@@ -291,23 +298,33 @@ const handleDriverResponse = async (req, res) => {
       });
     }
  
-    // ✅ Check if another driver already accepted
-    if (
-      booking.assignedDriver &&
-      booking.assignedDriver.toString() !== driverId.toString() &&
-      booking.bookingStatus === "Confirmed"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "This ride is already confirmed by another driver",
-      });
-    }
+    const userId = booking.user || booking.userId;
  
     // ✅ Handle Deny
     if (action === "Deny") {
-      await Model.findByIdAndUpdate(bookingId, {
+      const updateData = {
         $addToSet: { deniedByDrivers: driverId },
-        bookingStatus: "Driver Cancelled",
+      };
+ 
+      if (bookingType === "Advance") {
+        updateData.bookingStatus = "Driver Cancelled";
+      }
+ 
+      await Model.findByIdAndUpdate(bookingId, updateData);
+ 
+      // Notify user
+      if (userId) {
+        await userNotificationModel.create({
+          userId,
+          title: "Booking Denied",
+          message: "Your booking was denied by the driver.",
+        });
+      }
+ 
+      // Notify admin
+      await adminNotificationModel.create({
+        title: "Driver Denied a Booking",
+        message: `A driver has denied a booking with ID: ${bookingId}`,
       });
  
       return res.status(200).json({
@@ -316,10 +333,11 @@ const handleDriverResponse = async (req, res) => {
       });
     }
  
-    // ✅ Handle Accept
+    // ✅ Prevent accepting if already assigned (Only for Advance booking)
     if (
+      bookingType === "Advance" &&
       booking.assignedDriver &&
-      booking.assignedDriver.toString() !== driverId.toString()
+      booking.assignedDriver.toString() !== driverId
     ) {
       return res.status(400).json({
         success: false,
@@ -327,28 +345,40 @@ const handleDriverResponse = async (req, res) => {
       });
     }
  
+    // ✅ Handle Accept
     const otp = Math.floor(1000 + Math.random() * 9000);
- 
     const updateData = {
       assignedDriver: driverId,
       otp,
-      bookingStatus: "Confirmed",
     };
  
+    if (bookingType === "Advance") {
+      updateData.bookingStatus = "Confirmed";
+    }
+ 
     await Model.findByIdAndUpdate(bookingId, { $set: updateData });
+ 
+    // Notify user with OTP
+    if (userId) {
+      await userNotificationModel.create({
+        userId,
+        title: "Booking Accepted",
+        message: `Your booking has been accepted by the driver. Your OTP is ${otp}.`,
+      });
+    }
  
     return res.status(200).json({
       success: true,
       message: "Ride accepted and assigned successfully",
       otp,
-      bookingStatus: "Confirmed",
+      ...(bookingType === "Advance" ? { bookingStatus: "Confirmed" } : {}),
     });
  
   } catch (error) {
-    console.error("Error in handleDriverResponse:", error.message);
-    res.status(500).json({
+    console.error("Error in handleDriverResponse:", error);
+    return res.status(500).json({
       success: false,
-      message: "Failed to handle driver response",
+      message: "Internal Server Error",
       error: error.message,
     });
   }

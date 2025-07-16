@@ -9,6 +9,7 @@ const razorpay = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET || "gTPUidHTVpnljtGjLZHUcFV4",
 });
 const { generateRideUniqueBookingId } = require("../../utils/bookingId");
+const{getDriverModelType} = require("../../utils/driverHelper");
 const mongoose = require("mongoose");
 
 // Helper function to convert seconds to duration text
@@ -444,12 +445,12 @@ const rentalOutStationRideBooking = async (req, res) => {
 const getAvailableCabsWithFare = async (req, res) => {
   try {
     const userId = req.user._id;
-
+ 
     const rides = await Ride.find({ user: userId }).select(
       "fareEstimate rideStatus distance duration"
     )
-    .sort({ createdAt: -1 });
-
+    .sort({ createdAt: -1 })
+    .limit(1); 
     const formattedRides = await Promise.all(
       rides.map(async (ride) => {
         // 1. Get available vehicle types from fareEstimate
@@ -457,7 +458,7 @@ const getAvailableCabsWithFare = async (req, res) => {
           (key) =>
             ["Sedan", "SUV", "HatchBack", "Auto", "Bike", "MPV"].includes(key)
         );
-
+ 
         // 2. Find all cabs matching those vehicleTypes and not deleted
         const cabs = await Cab.find({
           vehicleType: { $in: vehicleTypes },
@@ -465,7 +466,7 @@ const getAvailableCabsWithFare = async (req, res) => {
         })
           .select("_id image vehicleType priceOptions")
           .lean();
-
+ 
         // 3. Merge fareEstimate price into each cab
         const enrichedCabs = cabs.map((cab) => {
           const cabPrice = ride.fareEstimate[cab.vehicleType] || [];
@@ -476,7 +477,7 @@ const getAvailableCabsWithFare = async (req, res) => {
             price: cabPrice,  // Add corresponding price here
           };
         });
-
+ 
         // 4. Format distance
         let formattedDistance = "0 Km";
         if (ride.distance !== undefined && ride.distance !== null) {
@@ -489,7 +490,7 @@ const getAvailableCabsWithFare = async (req, res) => {
             }
           }
         }
-
+ 
         // 5. Format duration
         let formattedDuration = "0 hour";
         if (ride.duration) {
@@ -503,7 +504,7 @@ const getAvailableCabsWithFare = async (req, res) => {
               ride.duration === 1 ? "1 hour" : `${ride.duration} hours`;
           }
         }
-
+ 
         return {
           rideId: ride._id,
           cab: enrichedCabs,  // Now includes price field inside each cab
@@ -512,7 +513,7 @@ const getAvailableCabsWithFare = async (req, res) => {
         };
       })
     );
-
+ 
     return res.status(200).json({
       success: true,
       message: "Available cabs with fare fetched successfully",
@@ -603,8 +604,16 @@ const confirmRideBooking = async (req, res) => {
     }
 
     const totalAmount = Math.round(baseFare - discountAmount);
-    const advanceAmount = Math.round(totalAmount * 0.2);
-    const pendingAmount = totalAmount - advanceAmount;
+
+    // ✅ Default calculation
+    let advanceAmount = Math.round(totalAmount * 0.2);
+    let pendingAmount = totalAmount - advanceAmount;
+
+    // ✅ Adjust if advance already paid
+    if (["Advance Paid", "Paid"].includes(ride.paymentStatus)) {
+      advanceAmount = 0;
+      pendingAmount = totalAmount; // or totalAmount - actual advance paid, if tracked separately
+    }
 
     // ✅ Assign cabDetails if not already set
     if (!ride.cabDetails && vehicleType) {
@@ -625,7 +634,7 @@ const confirmRideBooking = async (req, res) => {
 
     // ✅ Update ride
     ride.rideStatus = "Pending";
-    ride.paymentStatus = "Unpaid";
+    ride.paymentStatus = ride.paymentStatus || "Unpaid"; // don't overwrite if already paid
     ride.couponCode = couponCode || undefined;
 
     ride.fareEstimate = {
@@ -669,6 +678,185 @@ const confirmRideBooking = async (req, res) => {
 };
 
 
+//✅ Confirm Advance Payment
+const confirmAdvancePayment = async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { paymentMethod } = req.body;
+
+    if (!rideId) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID is required",
+      });
+    }
+
+    if (!paymentMethod) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment method is required",
+      });
+    }
+
+    // Validate payment method
+    if (!["Cash", "Online"].includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment method. Must be either 'Cash' or 'Online'",
+      });
+    }
+
+    // Fetch ride details
+    const ride = await Ride.findById(rideId)
+      .populate("cabDetails")
+      .populate("user");
+
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
+    }
+
+    // Block payment if ride is done/cancelled
+    if (["Completed", "Cancelled"].includes(ride.rideStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot process payment for completed or cancelled rides",
+      });
+    }
+
+    // Block double payments
+    if (
+      ride.paymentStatus === "Advance Paid" ||
+      ride.paymentStatus === "Paid"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Advance payment already processed for this ride",
+      });
+    }
+
+    // Validate fare data
+    const totalAmount = ride.fareEstimate?.totalAmount;
+    const advanceAmount = ride.fareEstimate?.advanceAmount;
+    const pendingAmount = ride.fareEstimate?.pendingAmount;
+
+    if (!advanceAmount) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride fare information is incomplete",
+      });
+    }
+
+    // Generate OTP for online payments
+    const otp = Math.floor(1000 + Math.random() * 9000);
+
+    // === CASH PAYMENT ===
+    if (paymentMethod === "Cash") {
+      ride.paymentStatus = "Advance Paid";
+      ride.rideStatus = "Ongoing";
+      ride.paymentMethod = paymentMethod;
+      ride.fareEstimate.advanceAmount = 0; // ✅ Advance is paid
+      await ride.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Advance cash payment confirmed successfully",
+        data: {
+          rideId: ride._id,
+          totalAmount: ride.fareEstimate.totalAmount,
+          advanceAmount: ride.fareEstimate.advanceAmount, // will be 0
+          pendingAmount: ride.fareEstimate.pendingAmount,
+          paymentMethod,
+          rideStatus: ride.rideStatus,
+          paymentStatus: ride.paymentStatus,
+        },
+      });
+    }
+
+    // === ONLINE PAYMENT LINK ===
+    if (paymentMethod === "Online") {
+      const paymentLink = await razorpay.paymentLink.create({
+        amount: advanceAmount * 100,
+        currency: "INR",
+        accept_partial: false,
+        description: `Advance payment for ride #${ride._id.toString().slice(-6)}`,
+        customer: {
+          name: ride.user.fullName || "Customer",
+          contact: ride.user.phoneNumber?.toString() || "",
+          email: ride.user.email || "",
+        },
+        notes: {
+          rideId: ride._id.toString(),
+          vehicleType: ride.cabDetails?.vehicleType || "Not specified",
+          pickupLocation: ride.pickupLocation,
+          otp: otp.toString(),
+        },
+        callback_url: `${process.env.BASE_URL}/api/rides/payment/verify`,
+        callback_method: "get",
+        options: {
+          checkout: {
+            name: "Ride Booking",
+            description: `Advance payment for your ride (₹${advanceAmount})`,
+            prefill: {
+              contact: ride.user.phoneNumber?.toString() || "",
+              email: ride.user.email || "",
+            },
+            theme: {
+              color: "#3399cc",
+            },
+            config: {
+              display: {
+                blocks: {
+                  banks: {
+                    name: "Pay using UPI",
+                    instruments: [
+                      {
+                        method: "upi",
+                      },
+                    ],
+                  },
+                },
+                sequence: ["block.banks"],
+              },
+            },
+          },
+        },
+      });
+
+      // Save payment initiation info
+      ride.paymentMethod = paymentMethod;
+      ride.otp = otp;
+      ride.paymentLinkId = paymentLink.id;
+      ride.paymentLinkStatus = "created";
+      await ride.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Payment link created successfully",
+        data: {
+          paymentUrl: paymentLink.short_url,
+          rideId: ride._id,
+          otp,
+          advanceAmount: ride.fareEstimate.advanceAmount,
+          pendingAmount: ride.fareEstimate.pendingAmount,
+          totalAmount: ride.fareEstimate.totalAmount,
+          paymentMethod,
+          rideStatus: ride.rideStatus,
+          paymentStatus: ride.paymentStatus,
+        },
+      });
+    }
+  } catch (error) {
+    console.error("Advance payment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
 
 //✅ Get All Rides
 const getAllRidesBooking = async (req, res) => {
@@ -820,186 +1008,8 @@ const getValidPackages = (req, res) => {
   res.status(200).json({ success: true, options });
 };
 
-//✅ Confirm Advance Payment
-const confirmAdvancePayment = async (req, res) => {
-  try {
-    const { rideId } = req.params;
-    const { paymentMethod } = req.body;
-
-    if (!rideId) {
-      return res.status(400).json({
-        success: false,
-        message: "Ride ID is required",
-      });
-    }
-    if (!paymentMethod) {
-      return res.status(400).json({
-        success: false,
-        message: "Payment method is required",
-      });
-    }
-
-    // Validate payment method
-    if (!["Cash", "Online"].includes(paymentMethod)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid payment method. Must be either 'Cash' or 'Online'",
-      });
-    }
-
-    // Fetch the ride with populated details
-    const ride = await Ride.findById(rideId)
-      .populate("cabDetails")
-      .populate("user");
-
-    if (!ride) {
-      return res.status(404).json({
-        success: false,
-        message: "Ride not found",
-      });
-    }
-
-    // Check ride status
-    if (["Completed", "Cancelled"].includes(ride.rideStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: "Cannot process payment for completed or cancelled rides",
-      });
-    }
-
-    // Check payment status
-    if (
-      ride.paymentStatus === "Advance Paid" ||
-      ride.paymentStatus === "Paid"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Advance payment already processed for this ride",
-      });
-    }
-
-    // Calculate amounts
-    const totalAmount = ride.fareEstimate.advanceAmount;
-    const advanceAmount = ride.fareEstimate?.advanceAmount;
-    const pendingAmount = ride.fareEstimate?.pendingAmount;
-
-    // Validate fare estimate
-    if (!ride.fareEstimate?.advanceAmount) {
-      return res.status(400).json({
-        success: false,
-        message: "Ride fare information is incomplete",
-      });
-    }
-
-    // Generate OTP (4 digits)
-    const otp = Math.floor(1000 + Math.random() * 9000);
-    // Handle cash payment
-    if (paymentMethod === "Cash") {
-      ride.paymentStatus = "Advance Paid";
-      ride.rideStatus = "Ongoing";
-      ride.paymentMethod = paymentMethod;
-
-      await ride.save();
 
 
-      return res.status(200).json({
-        success: true,
-        message: "Remaining payment confirmed successfully",
-        data: {
-          rideId: ride._id,
-          totalAmount,
-          advanceAmount,
-          pendingAmount,
-          paymentMethod,
-          rideStatus: ride.rideStatus,
-          paymentStatus: ride.paymentStatus,
-        },
-      });
-    }
-    // Handle online payment
-    if (paymentMethod === "Online") {
-      const paymentLink = await razorpay.paymentLink.create({
-        amount: advanceAmount * 100,
-        currency: "INR",
-        accept_partial: false,
-        description: `Advance payment for ride #${ride._id
-          .toString()
-          .slice(-6)}`,
-        customer: {
-          name: ride.user.fullName || "Customer",
-          contact: ride.user.phoneNumber?.toString() || "",
-          email: ride.user.email || "",
-        },
-        notes: {
-          rideId: ride._id.toString(),
-          vehicleType: ride.cabDetails?.vehicleType || "Not specified",
-          pickupLocation: ride.pickupLocation,
-          otp: otp.toString(),
-        },
-        callback_url: `${process.env.BASE_URL}/api/rides/payment/verify`,
-        callback_method: "get",
-        options: {
-          checkout: {
-            name: "Ride Booking",
-            description: `Advance payment for your ride (₹${advanceAmount})`,
-            prefill: {
-              contact: ride.user.phoneNumber?.toString() || "",
-              email: ride.user.email || "",
-            },
-            theme: {
-              color: "#3399cc",
-            },
-            config: {
-              display: {
-                blocks: {
-                  banks: {
-                    name: "Pay using UPI",
-                    instruments: [
-                      {
-                        method: "upi",
-                      },
-                    ],
-                  },
-                },
-                sequence: ["block.banks"],
-              },
-            },
-          },
-        },
-      });
-
-      // Only store payment details without changing statuses yet
-      ride.paymentMethod = paymentMethod;
-      ride.otp = otp;
-      ride.paymentLinkId = paymentLink.id;
-      ride.paymentLinkStatus = "created";
-      await ride.save();
-
-      return res.status(200).json({
-        success: true,
-        message: "Payment link created successfully",
-        data: {
-          paymentUrl: paymentLink.short_url,
-          rideId: ride._id,
-          otp,
-          advanceAmount,
-          pendingAmount,
-          totalAmount,
-          paymentMethod,
-          rideStatus: ride.rideStatus, // Current status (unchanged)
-          paymentStatus: ride.paymentStatus, // Current status (unchanged)
-        },
-      });
-    }
-  } catch (error) {
-    console.error("Advance payment error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error",
-      error: error.message,
-    });
-  }
-};
 
 //✅ Pay remaining payment
 const payRemainingPayment = async (req, res) => {

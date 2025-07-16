@@ -109,7 +109,7 @@ const createBooking = async (req, res) => {
     let paymentLinkId = null;
     let paymentLinkStatus = null;
     let otp = null;
-    let paymentStatus = modeOfPayment === "Cash" ? "Paid" : "Pending";
+    let paymentStatus = modeOfPayment === "Cash" ? "Advance Paid" : "Pending";
     let bookingStatus = "In Process";
  
     if (modeOfPayment === "Online") {
@@ -131,7 +131,7 @@ const createBooking = async (req, res) => {
           pickupLocation,
           otp: otp.toString(),
         },
-        callback_url: `${process.env.BASE_URL}/api/bookings/payment/verify`,
+        callback_url: `${process.env.BASE_URL}/api/booking/payment/verify`,
         callback_method: "get",
         options: {
           checkout: {
@@ -213,13 +213,13 @@ const createBooking = async (req, res) => {
 const verifyAdvancePayment = async (req, res) => {
   try {
     const {
-      razorpay_link_id,
+      razorpay_payment_link_id,
       razorpay_payment_id,
-      razorpay_link_status,
+      razorpay_payment_link_status,
     } = req.query;
  
     // ✅ Validate input
-    if (!razorpay_link_id || !razorpay_payment_id || razorpay_link_status !== "paid") {
+    if (!razorpay_payment_link_id || !razorpay_payment_id || razorpay_payment_link_status !== "paid") {
       return res.status(400).json({
         success: false,
         message: "Missing or invalid payment verification parameters.",
@@ -227,7 +227,7 @@ const verifyAdvancePayment = async (req, res) => {
     }
  
     // ✅ Find the booking by paymentLinkId
-    const booking = await Booking.findOne({ paymentLinkId: razorpay_link_id });
+    const booking = await Booking.findOne({ paymentLinkId: razorpay_payment_link_id });
  
     if (!booking) {
       return res.status(404).json({
@@ -237,8 +237,8 @@ const verifyAdvancePayment = async (req, res) => {
     }
  
     // ✅ Update the booking
-    booking.razorpayAdvancePaymentId = razorpay_payment_id;
-    booking.paymentLinkStatus = razorpay_link_status;
+    booking.razorpayAdvancePaymentId = razorpay_payment_link_id;
+    booking.paymentLinkStatus = razorpay_payment_link_status;
     booking.paymentStatus = "Advance Paid";
     // booking.bookingStatus = "Confirmed";
     booking.advancePaymentDate = moment().format("ddd MMM DD YYYY");
