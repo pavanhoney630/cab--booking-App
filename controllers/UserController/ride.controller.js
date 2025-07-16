@@ -190,6 +190,7 @@ const oneWayRideBooking = async (req, res) => {
       duration: calculatedDuration,
       cabOptions,
     });
+    console.log(rideData);
 
     await rideData.save();
 

@@ -1,6 +1,6 @@
 const issueDetails = require("../../models/UserModels/issueDetails.model");
 
-
+//✅ create title and description
 const createTitleDescription = async(req, res) =>{
     try {
         const{issueId} = req.params
@@ -55,6 +55,7 @@ const getIssueTitle = async(req, res) =>{
     }
 }
 
+//✅ get issue title and description
 const getIssuewithTitleAndDescription = async(req, res) =>{
     try {
         const {id} = req.params;

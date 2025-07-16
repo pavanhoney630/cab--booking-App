@@ -8,21 +8,21 @@ const getDistanceTime = async (origin, destination) => {
   if (!origin || !destination) {
     throw new Error("Both origin and destination are required");
   }
-
+ 
   const apiKey = process.env.GOMAPS_PRO_API_KEY;
-
+ 
   const url = `https://maps.gomaps.pro/maps/api/distancematrix/json?origins=${encodeURIComponent(
     origin
   )}&destinations=${encodeURIComponent(destination)}&key=${apiKey}`;
-
+ 
   try {
     const response = await axios.get(url);
-
+ 
     if (response.data.status === "OK") {
       if (response.data.rows[0].elements[0].status === "ZERO_RESULTS") {
         throw new Error("No routes found");
       }
-
+ 
       return response.data.rows[0].elements[0];
     } else {
       console.error("API Error:", response.data);

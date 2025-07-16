@@ -46,6 +46,7 @@ const getPickupRideDetails = async (req, res) => {
   
       // ✅ Get cab details
       const cab = await Cab.findById(ride.cabDetails);
+      console.log(cab);
       if (!cab) {
         return res.status(404).json({
           success: false,

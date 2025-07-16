@@ -196,7 +196,7 @@ const verifyOtpDriver = async (req, res) => {
     driver.otpExpiresAt = null;
 
     let isRegistered = false;
-    if (driverType === 'Driver' && !driver.isVerified) {
+    if (!driver.isVerified) {
       driver.isVerified = true;
       isRegistered = true;
     }

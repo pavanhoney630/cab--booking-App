@@ -6,9 +6,9 @@ const favoritePlaceSchema = new Schema({
     ref: "User", 
     required: true
   },
-  location:{
+  dropLocation:{
     type:String,
-    required:true
+    // required:true
   },
   pickupLocation:{
     type:String,

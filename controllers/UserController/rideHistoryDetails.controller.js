@@ -128,7 +128,9 @@ const getUpcomingRideById = async (req, res) => {
     const upcomingRideDetails = {
       date: `${formattedDate} .${formattedTime}`,
       pickupLocation: ride.pickupLocation,
-      dropLocation: ride.dropLocation || "No drop location",
+      ...(ride.rideType === "One Way" && {
+        dropLocation: ride.dropLocation || "No drop location"
+      }),
       highPrice: `${price} Rs`,
       vehicleType,
       cabImage,
@@ -355,6 +357,7 @@ const getUserRideHistory = async (req, res) => {
       // Base structure
       const formatted = {
         _id: ride._id,
+        rideType:ride.rideType,
         date,
         time,
         fare,
@@ -534,7 +537,7 @@ const addFavouriteLocation = async (req, res) => {
 
     const alreadyExists = await FavoritePlace.findOne({
       user: userId,
-      location: dropLocation,
+      dropLocation: dropLocation,
     });
 
     if (alreadyExists) {
@@ -546,13 +549,13 @@ const addFavouriteLocation = async (req, res) => {
 
     const favourite = await FavoritePlace.create({
       user: userId,
-      location: dropLocation,
+      dropLocation: dropLocation,
     });
 
     return res.status(200).json({
       success: true,
       message: "Favourite location added successfully",
-      data: favourite,
+      favouritePlace:favourite,
     });
   } catch (error) {
     console.error("Error in addFavouriteLocation:", error);

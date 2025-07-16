@@ -32,7 +32,6 @@ const addPlaces = async (req, res) => {
 }
 
 //✅ GetAll Saved Places
-
 const getAllSavedPlaces = async (req, res) => {
     try {
       let {
@@ -86,7 +85,6 @@ const getAllSavedPlaces = async (req, res) => {
     }
   };
   
-
 
 //✅ Get Favourite Places By Id
 module.exports = {
