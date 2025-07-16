@@ -1,11 +1,11 @@
 const RedemptionRequest = require("../../models/DriverModels/driverRedemption.model");
 const Driver = require("../../models/AdminModels/driver.model");
-const DriverAuth = require("../../models/DriverModels/driverAuth.model");
+const DriverAuth = require("../../models/DriverModels/driverAuthNotification.model");
 const DriverWallet = require("../../models/DriverModels/driverWallet.model");
 const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const DriverReward = require("../../models/DriverModels/driverReward.model");
-const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
+const driverNotificationModel = require("../../models/DriverModels/driverAdminNotification.model");
  
  
  //✅ Get All Drivers List
@@ -299,7 +299,7 @@ const processRedemptionPayment = async (req, res) => {
       });
     }
  
-    // Step 2: Check if request is in Processed state
+    // Step 2: Ensure it's in 'Processed' state
     if (request.redeemStatus !== "Processed") {
       return res.status(400).json({
         success: false,
@@ -330,7 +330,7 @@ const processRedemptionPayment = async (req, res) => {
     walletEntry.notes = reason || `Redeem approved for ₹${finalAmount}`;
     await walletEntry.save();
  
-    // Step 4: Update redemption request
+    // Step 4: Update redemption request status
     request.redeemStatus = "Approved";
     request.processedAt = new Date();
     await request.save();
@@ -343,23 +343,25 @@ const processRedemptionPayment = async (req, res) => {
       await reward.save();
     }
  
-      let driverDoc = await DriverAuth.findById(request.driverId);
-    let driverModel = "DriverAuth";
- 
-    if (!driverDoc) {
-      driverDoc = await Driver.findById(request.driverId);
-      driverModel = "Driver";
-    }
- 
+    // Step 6: Send notification to correct driver model
+    let driverDoc = await DriverAuth.findById(request.driverId);
     if (driverDoc) {
-      await driverNotificationModel.create({
+      await driverAuthNotificationModel.create({
         fullName: driverDoc.fullName || driverDoc.name || "Driver",
         driverId: driverDoc._id,
-        driverModel,
         title: "Redemption Paid",
-        message: `Your redemption amount of ₹${finalAmount} has been successfully paid.`,
- 
+         message: `${driverDoc.fullName}, your redemption amount of ₹${finalAmount} has been successfully paid via ${request.redemptionMethod}.`,
       });
+    } else {
+      driverDoc = await Driver.findById(request.driverId);
+      if (driverDoc) {
+        await driverNotificationModel.create({
+          fullName: driverDoc.driverName || driverDoc.name || "Driver",
+          driverId: driverDoc._id,
+          title: "Redemption Paid",
+           message: `${driverDoc.driverName}, your redemption amount of ₹${finalAmount} has been successfully paid via ${request.redemptionMethod}.`,
+        });
+      }
     }
  
     return res.status(200).json({

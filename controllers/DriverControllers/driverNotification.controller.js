@@ -1,4 +1,4 @@
-const driverNotificationModel = require("../../models/DriverModels/driverNotification.model");
+const driverNotificationModel = require("../../models/DriverModels/driverAdminNotification.model");
 const {
     getUnreadNotificationCount,
     fetchNotifications,

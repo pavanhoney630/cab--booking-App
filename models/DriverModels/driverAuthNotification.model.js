@@ -8,13 +8,9 @@ const driverNotificationSchema = new Schema(
     },
     driverId: {
       type: Schema.Types.ObjectId,
-      required: true,
+      ref: "DriverAuth",
     },
-    driverModel: {
-      type: String,
-      required: true,
-      enum: ["DriverAuth", "Driver"],
-    },
+ 
     title: {
       type: String,
       required: true,
@@ -36,22 +32,9 @@ const driverNotificationSchema = new Schema(
   }
 );
  
-// Add dynamic reference using refPath
-driverNotificationSchema.add({
-  driverId: {
-    type: Schema.Types.ObjectId,
-    required: true,
-    refPath: "driverModel",
-  },
-});
- 
-const driverNotificationModel = model(
-  "DriverNotification",
+const driverAuthNotificationModel = model(
+  "DriverAuthNotification",
   driverNotificationSchema
 );
-module.exports = driverNotificationModel;
- 
- 
- 
- 
+module.exports = driverAuthNotificationModel;
  
