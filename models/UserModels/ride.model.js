@@ -143,6 +143,20 @@ const rentalRideSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    driverCancelReason: {
+      type: String,
+      enum: [
+        "Long Pickup Distances",
+        "Waiting Times",
+        "Vehicle Issues",
+        "Personal Emergencies",
+        "Duplicate Booking",
+        "Customer Requested Cancellation",
+        "Road or Traffic Issues",
+        "Others"
+          ],
+    },
+     
     
     ratings:{
       type:Number,

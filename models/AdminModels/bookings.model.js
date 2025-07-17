@@ -162,6 +162,20 @@ deniedByModel: {
       type: Boolean,
       default: false,
     },
+     
+ driverCancelReason: {
+  type: String,
+  enum: [
+    "Long Pickup Distances",
+    "Waiting Times",
+    "Vehicle Issues",
+    "Personal Emergencies",
+    "Duplicate Booking",
+    "Customer Requested Cancellation",
+    "Road or Traffic Issues",
+    "Others"
+  ],
+},
  
     
   },

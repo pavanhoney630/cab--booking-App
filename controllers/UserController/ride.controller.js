@@ -128,6 +128,7 @@ const oneWayRideBooking = async (req, res) => {
     }
 
     const cabs = await Cab.find({ isDeleted: false });
+    console.log("Cabs:",cabs)
     if (!cabs || cabs.length === 0) {
       return res
         .status(404)

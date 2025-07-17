@@ -9,7 +9,7 @@ const getDistanceTime = async (origin, destination) => {
     throw new Error("Both origin and destination are required");
   }
  
-  const apiKey = process.env.GOMAPS_PRO_API_KEY;
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
  
   const url = `https://maps.gomaps.pro/maps/api/distancematrix/json?origins=${encodeURIComponent(
     origin
@@ -56,7 +56,7 @@ const getFare = (distanceMeters, durationSeconds, cab) => {
 // ✅ Get Address Coordinates
 const getAddressCoordinate = async (address) => {
   try {
-    const apiKey = process.env.GOMAPS_PRO_API_KEY;
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     const response = await axios.get(
       `https://maps.gomaps.pro/maps/api/geocode/json`,
       {
@@ -89,7 +89,7 @@ const getAutoCompleteSuggestions = async (input) => {
     throw new Error("query is required");
   }
 
-  const apiKey = process.env.GOMAPS_PRO_API_KEY;
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   const url = `https://maps.gomaps.pro/maps/api/place/autocomplete/json?input=${encodeURIComponent(
     input
   )}&key=${apiKey}`;
