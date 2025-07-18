@@ -1,6 +1,6 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
 const Message = require('../../models/ChatModel/messages.model');
- 
+const Admin = require('../../models/AdminModels/admin.model');
 // Generate auto ticket ID with prefix
 const generateTicketId = async () => {
   const PREFIX = '9676886';
@@ -23,22 +23,50 @@ const raiseTicket = async (req, res) => {
     if (!issue) return res.status(400).json({ message: 'Issue is required' });
  
     const ticketId = await generateTicketId();
+    const driverId = req.driver._id;
+ 
+    // Check origin (AdminAdded vs SelfRegistered)
+    const adminDriver = await DriverModel.findById(driverId);
+    const selfDriver = await DriverAuthModel.findById(driverId);
+ 
+    let origin = "SelfRegistered";
+    let raisedByName = "";
+    let raisedByPhone = "";
+ 
+    if (adminDriver) {
+      origin = "AdminAdded";
+      raisedByName = adminDriver.driverName || '';
+      raisedByPhone = adminDriver.mobileNo || '';
+    } else if (selfDriver) {
+      origin = "SelfRegistered";
+      raisedByName = selfDriver.fullName || '';
+      raisedByPhone = selfDriver.mobileNo || '';
+    }
+ 
+    // ✅ Assign a default admin
+    const assignedAdmin = await Admin.findOne();
+    if (!assignedAdmin) return res.status(500).json({ message: 'No admin available to assign' });
  
     const newTicket = new Ticket({
       ticketId,
       issue,
-      userId: req.driver._id,           // ✅ add user ID from token
-      userType: req.driver.type || 'Driver' // optional: 'user' or 'driver'
+      userId: driverId,
+      userType: "Driver",
+      origin,
+      raisedByName,
+      raisedByPhone,
+      adminId: assignedAdmin._id
     });
  
     await newTicket.save();
  
-    return res.status(201).json({ success: true, ticket: newTicket});
+    return res.status(201).json({ success: true, ticket: newTicket });
   } catch (err) {
-    console.error('Error raising ticket:', err);
+    console.error('❌ Error raising ticket:', err);
     return res.status(500).json({ message: 'Failed to Raise Ticket' });
   }
 };
+ 
  
  
 //✅ Get all tickets raised by a driver (for now, dummy - real would use driverId)

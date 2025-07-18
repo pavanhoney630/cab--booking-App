@@ -73,6 +73,8 @@ function dateFormatFunc(date) {
   return [day, month, year].join('/');
 }
 
+
+
 // Export all functions in a single module.exports
 module.exports = {
   getDriverModelType,

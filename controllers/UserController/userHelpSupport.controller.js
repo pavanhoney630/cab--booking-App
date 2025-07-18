@@ -1,6 +1,6 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
 const Message = require('../../models/ChatModel/messages.model');
- 
+const Admin = require('../../models/AdminModels/admin.model');
 // Generate auto ticket ID with prefix
 const generateTicketId = async () => {
   const PREFIX = '9676886';
@@ -24,20 +24,27 @@ const raiseTicket = async (req, res) => {
  
     const ticketId = await generateTicketId();
  
-    const newTicket = new Ticket({
+    // ✅ Step 1: Get a default or first available admin
+    const assignedAdmin = await Admin.findOne();
+    if (!assignedAdmin) return res.status(500).json({ message: 'No admin available to assign' });
+ 
+    const ticketData = {
       ticketId,
       issue,
-      userId: req.user._id,           // ✅ add user ID from token
-      userType: req.user.type || 'User' // optional: 'user' or 'driver'
-    });
+      userId: req.user._id,
+      userType: 'User',
+      adminId: assignedAdmin._id
+    };
  
+    // ✅ Only add origin if it's a Driver
+    if (req.user.type === 'Driver') {
+      ticketData.origin = req.user.origin || 'SelfRegistered';
+    }
+ 
+    const newTicket = new Ticket(ticketData);
     await newTicket.save();
  
-    return res.status(201).json({ 
-      success: true, 
-      message: 'Ticket raised successfully',
-      ticket: newTicket
-    });
+    return res.status(201).json({ success: true, ticket: newTicket });
   } catch (err) {
     console.error('Error raising ticket:', err);
     return res.status(500).json({ message: 'Failed to Raise Ticket' });

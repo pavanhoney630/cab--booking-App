@@ -124,10 +124,6 @@ const updateTicketStatus = async (req, res) => {
   }
 };
 
-
-
-
-
 //✅DropDown Api For userType
 const GetalluserType = async(req, res) =>{
   try {

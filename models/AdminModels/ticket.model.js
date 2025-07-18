@@ -38,7 +38,10 @@ const ticketSchema = new mongoose.Schema({
     ref:"DriverAuth"
   },
 
-
+  adminId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Admin',
+  },
  
   userType: {
     type: String,
