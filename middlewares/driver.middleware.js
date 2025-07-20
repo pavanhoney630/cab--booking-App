@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const DriverModel = require("../models/DriverModels/driverAuth.model");
+const DriverAuthModel = require("../models/DriverModels/driverAuth.model");
 const DriverAdminModel = require("../models/AdminModels/driver.model"); // Make sure path is correct
 
 const driverAuthToken = async (req, res, next) => {
@@ -17,14 +17,14 @@ const driverAuthToken = async (req, res, next) => {
       });
     }
 
-    // First try to find in DriverAdminModel (self-registered drivers)
+    // 🔄 Try to find in Admin-added drivers first
     let driver = await DriverAdminModel.findById(decoded.id).select("-password");
-    let driverType = "SelfRegistered";
+    let driverType = "AdminAdded";
 
-    // If not found, try to find in DriverModel (admin-added drivers)
+    // 🔄 If not found, try self-registered drivers
     if (!driver) {
-      driver = await DriverModel.findById(decoded.id);
-      driverType = "AdminAdded";
+      driver = await DriverAuthModel.findById(decoded.id).select("-password");
+      driverType = "SelfRegistered";
     }
 
     if (!driver) {

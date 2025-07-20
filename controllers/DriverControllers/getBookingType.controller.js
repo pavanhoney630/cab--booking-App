@@ -15,37 +15,53 @@ const getBookingsByType = async (req, res) => {
   try {
     const { type } = req.query;
     const driverId = req.auth?.id;
- 
+    const isAdminAddedDriver = req.auth?.type === "AdminAdded";
+    const isSelfRegisteredDriver = req.auth?.type === "SelfRegistered";
+
+    console.log("driverId", driverId);
+    console.log("isAdminAddedDriver", isAdminAddedDriver);
+    console.log("isSelfRegisteredDriver", isSelfRegisteredDriver);
+
     if (!type || !["Online", "Advance"].includes(type)) {
       return res.status(400).json({
         success: false,
         message: "Please provide valid type: Online or Advance",
       });
     }
- 
+
     if (!driverId) {
       return res.status(400).json({
         success: false,
         message: "Driver ID is required",
       });
     }
- 
-    // ✅ Get Driver vehicle types
-    const matchingCabs = await Cab.find({
-      driverName: driverId, // Match ObjectId
-      isDeleted: false,
-    });
- 
-    if (matchingCabs.length === 0) {
+
+    let matchingCabs = [];
+    let driverVehicleTypes = [];
+
+    if (isAdminAddedDriver) {
+      // Admin-added driver: get cabs assigned to them
+      matchingCabs = await Cab.find({
+        driverName: driverId,
+        isDeleted: false,
+      });
+      console.log("matchingCabs", matchingCabs);
+
+      driverVehicleTypes = matchingCabs.map((cab) => cab.vehicleType);
+    } else {
+      // Self-registered driver: find all cabs (get vehicle types to filter later)
+      const allCabs = await Cab.find({ isDeleted: false });
+      driverVehicleTypes = allCabs.map((cab) => cab.vehicleType);
+    }
+
+    if (driverVehicleTypes.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "No cabs found for this driver",
+        message: "No matching vehicle types found for this driver",
       });
     }
- 
-    const driverVehicleTypes = matchingCabs.map((cab) => cab.vehicleType);
- 
-    // ✅ Fetch Bookings & Rides
+
+    // Fetch bookings and rides
     const [bookings, allRides] = await Promise.all([
       type === "Advance"
         ? Booking.find({
@@ -62,15 +78,12 @@ const getBookingsByType = async (req, res) => {
               { assignedDriver: driverId },
             ],
             isDeleted: false,
-          })
-            .sort({ createdAt: -1 })
-            .lean()
+          }).sort({ createdAt: -1 }).lean()
         : Promise.resolve([]),
- 
+
       type === "Online"
         ? Ride.find({
             bookingType: "Online Booking",
-            rideStatus: "Ongoing",
             $or: [
               {
                 rideStatus: "Ongoing",
@@ -87,27 +100,44 @@ const getBookingsByType = async (req, res) => {
             .populate({
               path: "cabDetails",
               select: "vehicleType driverName",
-              match: { driverName: driverId }, 
             })
             .sort({ createdAt: -1 })
             .lean()
         : Promise.resolve([]),
     ]);
- 
+
     const response = {
       onlineBookings: [],
       advanceBookings: [],
     };
- 
-    // ✅ Advance Bookings
+
+    // Utility function to check if ride is eligible for driver
+    const isRideEligibleForDriver = (ride, driverId, driverVehicleTypes, isAdminAddedDriver) => {
+      const assigned = ride.assignedDriver?.toString() === driverId.toString();
+
+      if (assigned) return true;
+
+      if (!ride.assignedDriver) {
+        const cabDriver = ride.cabDetails?.driverName?.toString();
+        const vehicleType = ride.cabDetails?.vehicleType;
+
+        if (isAdminAddedDriver) {
+          return cabDriver === driverId.toString();
+        } else {
+          return driverVehicleTypes.includes(vehicleType);
+        }
+      }
+      return false;
+    };
+
+    // Process Advance Bookings
     if (type === "Advance") {
       bookings.forEach((booking) => {
         const vehicleType = booking.typeOfTaxi;
-        const isAssigned =
-          booking.assignedDriver?.toString() === driverId.toString();
+        const isAssigned = booking.assignedDriver?.toString() === driverId.toString();
         const isUnassignedAndMatch =
           !booking.assignedDriver && driverVehicleTypes.includes(vehicleType);
- 
+
         if (isAssigned || isUnassignedAndMatch) {
           response.advanceBookings.push({
             id: booking._id,
@@ -128,19 +158,23 @@ const getBookingsByType = async (req, res) => {
         }
       });
     }
- 
-    // ✅ Online Bookings (no reward-based sorting or maxLeads)
+
+    // Process Online Bookings
     if (type === "Online") {
       for (const ride of allRides) {
         const vehicleType =
-          ride.cabDetails?.vehicleType ||
-          ride.fareEstimate?.selectedVehicleType;
-        const isAssigned =
-          ride.assignedDriver?.toString() === driverId.toString();
-        const isUnassignedAndMatch =
-          !ride.assignedDriver && driverVehicleTypes.includes(vehicleType);
- 
-        if (isAssigned || isUnassignedAndMatch) {
+          ride.cabDetails?.vehicleType || ride.fareEstimate?.selectedVehicleType;
+
+        const isEligible = isRideEligibleForDriver(
+          ride,
+          driverId,
+          driverVehicleTypes,
+          isAdminAddedDriver
+        );
+
+        if (isEligible) {
+          const isAssigned = ride.assignedDriver?.toString() === driverId.toString();
+
           response.onlineBookings.push({
             id: ride._id,
             customerName:
@@ -153,9 +187,7 @@ const getBookingsByType = async (req, res) => {
             dropLocation: ride.dropLocation,
             pickupDateTime:
               ride.pickups === "Pickup Later"
-                ? `${formatDate(ride.pickupLater?.pickupDate)}, ${
-                    ride.pickupLater?.pickupTime
-                  }`
+                ? `${formatDate(ride.pickupLater?.pickupDate)}, ${ride.pickupLater?.pickupTime}`
                 : `Today, ${formatTime(ride.createdAt)}`,
             paymentMethod: ride.paymentMethod || "Cash",
             amount: ride.fareEstimate?.pendingAmount || 0,
@@ -166,20 +198,22 @@ const getBookingsByType = async (req, res) => {
         }
       }
     }
- 
-    res.status(200).json({
+
+    return res.status(200).json({
       success: true,
       message: "Bookings fetched successfully",
       requestRideBookings: response,
     });
   } catch (error) {
     console.error("Error in getBookingsByType:", error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
   }
 };
+
+
 
 //✅ Handle Driver Response
 const handleDriverResponse = async (req, res) => {
