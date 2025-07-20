@@ -101,11 +101,11 @@ const getDriverHistory = async (req, res) => {
  
  
 //✅ Get driver ride history by id
- 
 const getDriverRideHistoryById = async (req, res) => {
   try {
     const { id } = req.params;
  
+    // 1. Find cancellation record
     const cancellationRecord = await DriverCancellation.findById(id);
     if (!cancellationRecord) {
       return res.status(404).json({
@@ -114,6 +114,7 @@ const getDriverRideHistoryById = async (req, res) => {
       });
     }
  
+    // 2. Try to find the ride in Ride model
     const ride = await Ride.findById(cancellationRecord.rideId)
       .populate("user", "fullname image mobileNo")
       .populate("cabDetails", "image driverName");
@@ -140,6 +141,7 @@ const getDriverRideHistoryById = async (req, res) => {
         date: formatDate(cancellationRecord.createdAt),
       };
  
+      // Remove null or undefined values
       const filteredRideData = Object.fromEntries(
         Object.entries(rideData).filter(
           ([_, v]) => v !== null && v !== undefined
@@ -153,6 +155,7 @@ const getDriverRideHistoryById = async (req, res) => {
       });
     }
  
+    // 3. If not found in Ride, try Booking
     const booking = await Booking.findById(cancellationRecord.rideId);
     if (booking) {
       const bookingData = {
@@ -161,23 +164,35 @@ const getDriverRideHistoryById = async (req, res) => {
         dropLocation: booking.destination,
         stoppage: booking.stoppage,
         finalPayment: booking.finalPayment,
+        rating: booking.ratings,
+        review: booking.review,
         status: cancellationRecord.driverBookingStatus,
         reason: cancellationRecord.driverCancellationReason,
         date: formatDate(cancellationRecord.createdAt),
       };
  
-      const user = await User.findOne({ mobileNo: booking.customerMobileNo });
-      if (user) {
-        bookingData.userData = {
-          fullname: user.fullname || booking.customerName,
-          image: user.image,
-          mobileNo: user.mobileNo,
-        };
+      // Add user data if found
+      const user = await User.findOne({
+        phoneNumber: booking.customerMobileNo,
+      });
+ 
+      if (user?.image) {
+        bookingData.userProfile = user.image;
       }
  
-      if (booking.assignDriver) {
-        const cab = await Cab.findOne({ driverName: booking.assignDriver });
-        if (cab) {
+      const { driverId, driverModel } = cancellationRecord;
+ 
+      let cabDriver = null;
+      if (driverModel === "Driver") {
+        cabDriver = await Driver.findById(driverId);
+      } else if (driverModel === "DriverAuth") {
+        cabDriver = await DriverAuth.findById(driverId);
+      }
+ 
+      if (cabDriver) {
+        const cab = await Cab.findOne({ driverName: cabDriver._id });
+ 
+        if (cab?.image) {
           bookingData.cabImage = cab.image;
         }
       }

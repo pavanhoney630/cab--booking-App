@@ -48,6 +48,11 @@ const driverWalletSchema = new mongoose.Schema(
       },
       adminApprovedAt: Date,
     },
+    walletStatus: {
+      type: String,
+      enum: ['Active', 'Blocked'],
+      default: 'Active',
+    },    
   },
   { timestamps: true }
 );

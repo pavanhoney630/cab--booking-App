@@ -1,5 +1,5 @@
 const express = require("express");
-const {  getAllDriversList, getDriverWalletDetails, processRedemptionPayment } = require("../../controllers/AdminControllers/adminWallet.controller");
+const {  getAllDriversList, getDriverWalletDetails, processRedemptionPayment, WalletStatusToggle } = require("../../controllers/AdminControllers/adminWallet.controller");
 
  
 const router = express.Router();
@@ -8,6 +8,7 @@ const router = express.Router();
 router.get("/getAllDriversList",  getAllDriversList); 
 router.get("/getDriverWalletDetails/:driverId", getDriverWalletDetails);
 router.put("/processRedemptionPayment/:redeemId", processRedemptionPayment);
+router.put("/WalletStatusToggle", WalletStatusToggle);
 
  
 module.exports = router;

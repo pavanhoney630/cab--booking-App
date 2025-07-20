@@ -2,36 +2,41 @@ const Ride = require("../../models/UserModels/ride.model");
 const Cab = require("../../models/AdminModels/cab.model");
 const { getFare } = require("../../services/map.services");
 const FavoritePlace = require("../../models/UserModels/favouritePlace.model");
-
+const Booking = require("../../models/AdminModels/bookings.model");
 
 //✅ Add ratings
 const addRatings = async (req, res) => {
   try {
     const { rideId } = req.params;
     const { rating, review } = req.body;
-
-
+ 
     const hasRating = rating !== undefined && rating !== null;
     const hasReview = typeof review === "string" && review.trim() !== "";
-
+ 
     if (!rideId || (!hasRating && !hasReview)) {
       return res.status(400).json({
         success: false,
         message: "Please provide at least a rating or review",
       });
     }
-
-
-    const ride = await Ride.findById(rideId).select("ratings review");
-
+ 
+    // Try Ride model first
+    let ride = await Ride.findById(rideId).select("ratings review");
+    let modelType = "Ride";
+ 
+    // If not found, try Booking model
+    if (!ride) {
+      ride = await Booking.findById(rideId).select("ratings review");
+      modelType = "Booking";
+    }
+ 
     if (!ride) {
       return res.status(404).json({
         success: false,
-        message: "Ride not found",
+        message: "Ride/Booking not found",
       });
     }
-
-
+ 
     if (
       ride.ratings !== 0 &&
       ride.ratings !== undefined &&
@@ -40,27 +45,28 @@ const addRatings = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Ride already rated and reviewed",
+        message: `${modelType} already rated and reviewed`,
       });
     }
-
-
+ 
     if (hasRating && (ride.ratings === 0 || ride.ratings === undefined)) {
       ride.ratings = rating;
     }
-
+ 
     if (hasReview && (!ride.review || ride.review.trim() === "")) {
       ride.review = review.trim();
     }
-
+ 
     await ride.save();
-
+ 
     return res.status(200).json({
       success: true,
       message: "Rating/review submitted successfully",
-      rating: ride.ratings,
-      review: ride.review,
-
+      ratings: {
+        rating: ride.ratings,
+        review: ride.review,
+      },
+      modelType,
     });
   } catch (error) {
     console.error("Error in addRatings:", error);
@@ -70,6 +76,7 @@ const addRatings = async (req, res) => {
     });
   }
 };
+ 
 
 //✅ Get Upcoming Ride Details
 const getUpcomingRideById = async (req, res) => {

@@ -31,6 +31,8 @@ const getAllDriversList = async (req, res) => {
       return new Date(`${year}-${month}-${day}`);
     };
 
+    
+
     const allDriverIds = await DriverWallet.distinct("driverId");
     if (!allDriverIds.length) {
       return res.status(200).json({
@@ -78,6 +80,12 @@ const getAllDriversList = async (req, res) => {
           driverModel: driver instanceof Driver ? "Driver" : "DriverAuth",
         });
 
+        const latestWallet = await DriverWallet.findOne({
+          driverId: driver._id,
+          driverModel: driver instanceof Driver ? "Driver" : "DriverAuth",
+        }).sort({ createdAt: -1 }).select("walletStatus");
+         
+
         return {
           driverId: driver._id,
           date: formatDate(driver.createdAt),
@@ -86,8 +94,8 @@ const getAllDriversList = async (req, res) => {
             ? driver.drivingLicenseNo
             : "N/A",
           cabNumber: cab?.vehicleNo || "N/A",
-          walletStatus: driver.blockedStatus || "Active",
-          walletBalance: reward?.balance ?? null,
+          walletStatus: latestWallet?.walletStatus || "Active",
+          walletBalance: reward?.balance ?? "",
           createdAt: driver.createdAt, // keep for sorting
           updatedAt: driver.updatedAt,
         };
@@ -283,7 +291,6 @@ const getDriverWalletDetails = async (req, res) => {
 };
 
 
-
 //✅ Process Redemption Payment
 const processRedemptionPayment = async (req, res) => {
   try {
@@ -378,6 +385,54 @@ const processRedemptionPayment = async (req, res) => {
   }
 };
 
+//✅ Block driverWallet
+const WalletStatusToggle = async (req, res) => {
+  try {
+    const { driverId } = req.body;
+ 
+    if (!driverId) {
+      return res.status(400).json({
+        success: false,
+        message: "Both driverId and driverId are required.",
+      });
+    }
+ 
+    // Fetch latest wallet entry to check current status
+    const walletEntry = await DriverWallet.findOne({ driverId })
+      .sort({ createdAt: -1 })
+      .select("walletStatus driverModel");
+ 
+    if (!walletEntry) {
+      return res.status(404).json({
+        success: false,
+        message: "Driver wallet entry not found.",
+      });
+    }
+ 
+    const isBlocked = walletEntry.walletStatus === "Blocked";
+    const newStatus = isBlocked ? "Active" : "Blocked";
+ 
+    // Update all wallet entries of this driver with new status
+    await DriverWallet.updateMany(
+      { driverId },
+      { walletStatus: newStatus }
+    );
+ 
+    return res.status(200).json({
+      success: true,
+      message: `Driver wallet has been ${isBlocked ? "unblocked" : "blocked"} successfully.`,
+      updatedStatus: newStatus,
+      driverModel: walletEntry.driverModel,
+    });
+ 
+  } catch (error) {
+    console.error("Error toggling driver wallet status:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to toggle driver wallet status.",
+    });
+  }
+};
 
 
 
@@ -386,6 +441,7 @@ module.exports = {
   getAllDriversList,
   getDriverWalletDetails,
   processRedemptionPayment,
+  WalletStatusToggle,
 };
 
 

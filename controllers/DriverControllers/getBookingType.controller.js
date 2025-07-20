@@ -7,6 +7,8 @@ const userNotificationModel = require("../../models/UserModels/userNotification.
 const{formatTime} = require("../../utils/getBookingTypeHelper")
 const adminNotificationModel= require("../../models/AdminModels/adminNotification.model")
 const DriverCancellation = require("../../models/DriverModels/driverCancellation.model")
+const {formatDate} = require("../../utils/getBookingTypeHelper")
+
 
 //✅ Get Booking Type
 const getBookingsByType = async (req, res) => {
@@ -167,6 +169,7 @@ const getBookingsByType = async (req, res) => {
  
     res.status(200).json({
       success: true,
+      message: "Bookings fetched successfully",
       requestRideBookings: response,
     });
   } catch (error) {

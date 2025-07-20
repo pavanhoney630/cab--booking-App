@@ -67,7 +67,32 @@ const getAllVehicleVariant = async (req, res) => {
     }
   };
 
+  //✅ Delete Vehicle Variant
+  const deleteVehicleVariant = async (req, res) => {
+    try {
+      const { id } = req.params;
+      const vehicleVariant = await VehicleVariant.findByIdAndDelete(id);
+      if (!vehicleVariant) {
+        return res.status(404).json({
+          success: false,
+          message: "Vehicle variant not found",
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        message: "Vehicle variant deleted successfully",
+      });
+    } catch (error) {
+      console.error("Error in deleteVehicleVariant:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete vehicle variant",
+      });
+    }
+  };
+
 module.exports = {
     addVehicleVariant,
     getAllVehicleVariant,
+    deleteVehicleVariant
 }

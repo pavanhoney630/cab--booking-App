@@ -3,6 +3,7 @@ const Cab = require("../../models/AdminModels/cab.model");
 const DriverAuth = require("../../models/DriverModels/driverAuth.model");
 const Driver = require("../../models/AdminModels/driver.model");
 
+//✅ Get Pickup Ride Details
 const getPickupRideDetails = async (req, res) => {
     try {
       const { rideId } = req.params;

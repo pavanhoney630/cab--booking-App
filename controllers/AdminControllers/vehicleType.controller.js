@@ -61,8 +61,36 @@ const getAllVehicleType = async(req, res) => {
 }
 
 
+//✅ Delete Vehicle Type
+
+const deleteVehicleType = async(req, res) =>{
+  try {
+    const{id} = req.params
+    const vehicleType = await newVehicles.findByIdAndDelete(id)
+    if(!vehicleType){
+      return res.status(400).json({
+        success:false,
+        message:"vehicleType not found"
+      })
+    }
+    return res.status(200).json({
+      success:true,
+      message:"vehicleType deleted successfully"
+    })
+  } catch (error) {
+    console.log(error)
+    return res.status(500).json({
+      success: false,
+      message: "Error in vehicleType operation",
+      error: error.message,
+    })
+  }
+}
+
+
 module.exports = {
     addNewVehicleType,
     getAllVehicleType,
+    deleteVehicleType
  
 }

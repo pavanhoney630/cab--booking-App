@@ -132,8 +132,8 @@ const rentalRideSchema = new mongoose.Schema(
     },
     paymentLinkId: String,
     paymentLinkStatus: String,
-    razorpayPaymentId: String,
-    razorpayOrderId: String,
+    paymentLinkFinalId: String,
+    paymentLinkFinalStatus: String,
     transactionId: String,
     cancelReason: {
       type: String,

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { getBookingsByType, handleDriverResponse, getUserBookingRideById, verifyRideBookingOTP, driverReachLocation, cancelRideByDriver } = require("../../controllers/DriverControllers/getBookingType.controller");
+const { getBookingsByType, handleDriverResponse, getUserBookingRideById, verifyRideBookingOTP, driverReachLocation, cancelRideByDriver} = require("../../controllers/DriverControllers/getBookingType.controller");
 const { driverAuthToken } = require("../../middlewares/driver.middleware");
 
 router.get("/getBookingType", driverAuthToken, getBookingsByType);
