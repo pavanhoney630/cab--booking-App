@@ -14,6 +14,7 @@ const getCoordinates = async (req, res) => {
 
   try {
     const coordinates = await getAddressCoordinate(address);
+    console.log("Coordinates:", coordinates)
     res.status(200).json(coordinates);
   } catch (error) {
     // console.error('Error fetching coordinates:', error);
