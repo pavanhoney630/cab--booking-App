@@ -46,7 +46,7 @@ const signupDriver = async (req, res) => {
     if (existingUser) {
       return res.status(400).json({
         success: false,
-        message: "User already exists with this mobile number",
+        message: "Driver already exists with this mobile number",
       });
     }
 

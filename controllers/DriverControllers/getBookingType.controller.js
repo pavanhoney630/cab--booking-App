@@ -549,6 +549,7 @@ const verifyRideBookingOTP = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "OTP verified. Ride started successfully.",
+      ride,
     });
   } catch (error) {
     console.error("Error in verifyRideBookingOTP:", error);
