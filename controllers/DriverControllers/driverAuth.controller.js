@@ -1,8 +1,7 @@
 const jwt = require("jsonwebtoken");
 const DriverAuthModel = require("../../models/DriverModels/driverAuth.model");
 const DriverModel = require("../../models/AdminModels/driver.model");
-const CabModel = require("../../models/AdminModels/cab.model");
-
+const VehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 
 //✅ Signup
 const signupDriver = async (req, res) => {
@@ -331,15 +330,16 @@ const updateDriverProfile = async (req, res) => {
 
     // ✅ Field Validation of Vehicle Type
     if (updates.vehicleType) {
-      const cabSchemaPaths = CabModel.schema.paths;
-      const allowedVehicleTypes = cabSchemaPaths.vehicleType.enumValues;
-
-      if (!allowedVehicleTypes.includes(updates.vehicleType)) {
+      const validVehicleType = await VehicleTypeModel.findOne({ vehicleType: updates.vehicleType });
+      if (!validVehicleType) {
+        const allTypes = await VehicleTypeModel.find().select("_id vehicleType").lean();
+        const allowedVehicleTypes = allTypes.map((type) => type.vehicleType)
         return res.status(400).json({
           success: false,
           message: `Invalid vehicleType. Allowed types: ${allowedVehicleTypes.join(', ')}`
         });
       }
+
     }
     // ✅ Field Validation of Registration Number
     if (updates.registrationNo && !/^[A-Z]{2}\d{2}[A-Z]{2}\d{4}$/.test(updates.registrationNo)) {
@@ -490,7 +490,7 @@ const getDriverAuthDropdown = async (req, res) => {
   }
 };
 
- 
+
 
 
 
