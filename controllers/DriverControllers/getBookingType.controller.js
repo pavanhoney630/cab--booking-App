@@ -442,7 +442,7 @@ const getUserBookingRideById = async (req, res) => {
         totalAmount: booking.amount,
       };
     } else if (type === "Online") {
-      const ride = await RentalRide.findById(rideId)
+      const ride = await Ride.findById(id)
         .populate("user", "fullName image")
         .lean();
 
@@ -517,7 +517,7 @@ const verifyRideBookingOTP = async (req, res) => {
       });
     }
 
-    const Model = rideType === "Online" ? RentalRide : Booking;
+    const Model = rideType === "Online" ? Ride : Booking;
     const ride = await Model.findById(rideId);
 
     if (!ride) {
