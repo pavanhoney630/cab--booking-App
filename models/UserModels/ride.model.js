@@ -156,8 +156,13 @@ const rentalRideSchema = new mongoose.Schema(
         "Others"
           ],
     },
-     
-    
+    OnlineBookingType: {
+      type: String,
+      enum: ["Online Booking", "Accepted Booking"],
+      default: "OnlineBooking",
+    },
+ 
+  
     ratings:{
       type:Number,
       default:0
