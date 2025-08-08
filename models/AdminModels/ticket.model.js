@@ -21,7 +21,7 @@ const ticketSchema = new mongoose.Schema({
  
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    required: true,
+    // required: true,
     userType:"User",
     ref:"User"
   },

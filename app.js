@@ -76,7 +76,7 @@ app.use("/api/rideDetails", OngoingRideDetails);
 app.use("/api", driverHistoryRoutes);
 app.use("/api", getBookingType);
 app.use("/api", driverWalletRoutes);
-app.use("/api", driverHelpSupportRoutes);
+app.use("/api/driverHelpSupport", driverHelpSupportRoutes);
 
 //✅ User
 app.use("/api/user", userRoutes);

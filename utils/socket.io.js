@@ -1,9 +1,9 @@
 const socketio = require('socket.io');
 const Message = require('../models/ChatModel/messages.model');
 const DriverUserMessage = require('../models/ChatModel/driverUserChat.model');
-
-
-
+ 
+ 
+ 
 let io;
  
 const initializeSocket = (server) => {
@@ -38,58 +38,79 @@ const initializeSocket = (server) => {
         );
  
         socket.emit('joinedChat', { success: true, room: ticketId });
+        
       } catch (error) {
         console.error('❌ Join chat error:', error);
         socket.emit('error', { message: 'Failed to join chat' });
       }
     });
  
-    socket.on('sendMessage', async (data) => {
-      try {
-        const { senderId, senderType, content, ticketId } = data;
+   socket.on('sendMessage', async (data) => {
+  try {
+    const {
+      senderId,
+      senderType,
+      content,
+      ticketId,
+      senderRefModel
+    } = data;
  
-        if (!senderId || !senderType || !content || !ticketId) {
-          return socket.emit('error', { message: 'Missing required fields' });
-        }
+    if (!senderId || !senderType || !senderRefModel || !content || !ticketId) {
+      return socket.emit('error', { message: 'Missing required fields' });
+    }
  
-        const validTypes = ['User', 'Driver', 'Support'];
-        if (!validTypes.includes(senderType)) {
-          return socket.emit('error', { message: 'Invalid senderType' });
-        }
+    const validTypes = ['User', 'Driver', 'Support'];
+    if (!validTypes.includes(senderType)) {
+      return socket.emit('error', { message: 'Invalid senderType' });
+    }
  
-        const ticket = await Message.db.model('Ticket').findOne({ ticketId });
-        if (!ticket) {
-          return socket.emit('error', { message: 'Ticket not found' });
-        }
+    const isValidObjectId = (id) => /^[a-f\d]{24}$/i.test(id);
+    if (!isValidObjectId(ticketId)) {
+      return socket.emit('error', { message: 'Invalid ticketId format' });
+    }
  
-        let receiverId, receiverType;
-        if (senderType === 'Support') {
-          receiverId = ticket.userId;
-          receiverType = ticket.userType;
-        } else {
-          receiverId = ticket.adminId;
-          receiverType = 'Support';
-        }
+    const Ticket = Message.db.model('Ticket');
+    const ticket = await Ticket.findById(ticketId);
  
-        const newMessage = new Message({
-          senderId,
-          senderType,
-          receiverId,
-          receiverType,
-          content,
-          ticketId,
-          read: false,
-        });
+    if (!ticket) {
+      return socket.emit('error', { message: 'Ticket not found' });
+    }
  
-        const savedMessage = await newMessage.save();
-        io.to(ticketId).emit('newMessage', savedMessage);
-        console.log(`📤 Message sent to ticket room [${ticketId}], savedMessage`);
+    let receiverId, receiverType;
+    if (senderType === 'Support') {
+      receiverId = ticket.userId;
+      receiverType = ticket.userType;
+    } else {
+      receiverId = ticket.adminId;
+      receiverType = 'Support';
+    }
  
-      } catch (error) {
-        console.error('❌ Message send error:', error);
-        socket.emit('error', { message: 'Failed to send message' });
-      }
+    const newMessage = new Message({
+      senderId,
+      senderType,
+      senderRefModel,
+      receiverId,
+      receiverType,
+      content,
+      ticketId: ticketId,
+      read: false,
     });
+ 
+    console.log(`📥 New message from ${senderType} [${senderId}] in ticket [${ticketId}]:`, content);
+ 
+    const savedMessage = await newMessage.save();
+ 
+    io.to(ticket._id.toString()).emit('newMessage', savedMessage);
+    console.log(`📤 Message sent to ticket room [${ticket._id}]`, savedMessage);
+ 
+  } catch (error) {
+    console.error('❌ Message send error:', error);
+    socket.emit('error', { message: 'Failed to send message' });
+  }
+});
+ 
+ 
+ 
  
     // 🔹 BOOKING-BASED CHAT (Driver ↔ User)
     socket.on('joinDriverUserChatRoom', async (data) => {
@@ -183,4 +204,4 @@ const initializeSocket = (server) => {
 module.exports = {
   initializeSocket,
   getIO: () => io,
-};
+}

@@ -1,6 +1,11 @@
 const Ticket = require('../../models/AdminModels/ticket.model');
 const Message = require('../../models/ChatModel/messages.model');
 const Admin = require('../../models/AdminModels/admin.model');
+const DriverModel = require('../../models/AdminModels/driver.model');
+const DriverAuthModel = require('../../models/DriverModels/driverAuth.model');
+const mongoose = require('mongoose');
+
+
 // Generate auto ticket ID with prefix
 const generateTicketId = async () => {
   const PREFIX = '9676886';
@@ -21,64 +26,112 @@ const raiseTicket = async (req, res) => {
   try {
     const { issue } = req.body;
     if (!issue) return res.status(400).json({ message: 'Issue is required' });
- 
+
     const ticketId = await generateTicketId();
-    const driverId = req.driver._id;
- 
-    // Check origin (AdminAdded vs SelfRegistered)
-    const adminDriver = await DriverModel.findById(driverId);
-    const selfDriver = await DriverAuthModel.findById(driverId);
- 
-    let origin = "SelfRegistered";
-    let raisedByName = "";
-    let raisedByPhone = "";
- 
+    const requesterId = req.driver._id; // from auth middleware
+
+    // Identify driver type
+    const adminDriver = await DriverModel.findById(requesterId);
+    const selfDriver = await DriverAuthModel.findById(requesterId);
+
+    let userType = "";
+    // let raisedByName = "";
+    // let raisedByPhone = "";
+    let driverId = undefined;      // use undefined so field is not stored at all
+    let driverAuthId = undefined;
+
     if (adminDriver) {
-      origin = "AdminAdded";
-      raisedByName = adminDriver.driverName || '';
-      raisedByPhone = adminDriver.mobileNo || '';
+      // Admin-added driver
+      userType = "Driver";
+      driverId = adminDriver._id;
+      // raisedByName = adminDriver.driverName || '';
+      // raisedByPhone = adminDriver.mobileNo || '';
+
+      // 🚫 Prevent duplicate open tickets for this driver
+      const openTicket = await Ticket.findOne({
+        driverId: adminDriver._id,
+        status: { $ne: 'Solved' }
+      });
+      if (openTicket) {
+        return res.status(400).json({ message: 'You already have an active ticket. Please wait until it is resolved.' });
+      }
+
     } else if (selfDriver) {
-      origin = "SelfRegistered";
-      raisedByName = selfDriver.fullName || '';
-      raisedByPhone = selfDriver.mobileNo || '';
+      // Self-registered driver
+      userType = "DriverAuth";
+      driverAuthId = selfDriver._id;
+      // raisedByName = selfDriver.fullName || '';
+      // raisedByPhone = selfDriver.mobileNo || '';
+
+      // 🚫 Prevent duplicate open tickets for this driverAuth
+      const openTicket = await Ticket.findOne({
+        driverAuthId: selfDriver._id,
+        status: { $ne: 'Solved' }
+      });
+      if (openTicket) {
+        return res.status(400).json({ message: 'You already have an active ticket. Please wait until it is resolved.' });
+      }
+
+    } else {
+      return res.status(404).json({ message: 'Driver not found in either model' });
     }
- 
-    // ✅ Assign a default admin
+
+    // Assign an admin
     const assignedAdmin = await Admin.findOne();
     if (!assignedAdmin) return res.status(500).json({ message: 'No admin available to assign' });
- 
+
+    // Check ticketId uniqueness
+    const existingTicket = await Ticket.findOne({ ticketId });
+    if (existingTicket) return res.status(400).json({ message: 'Ticket already exists' });
+
+    // Create new ticket (only including relevant driver field)
     const newTicket = new Ticket({
       ticketId,
       issue,
-      userId: driverId,
-      userType: "Driver",
-      origin,
-      raisedByName,
-      raisedByPhone,
+      ...(driverId ? { driverId } : {}),
+      ...(driverAuthId ? { driverAuthId } : {}),
+      userType,
       adminId: assignedAdmin._id
     });
- 
+
     await newTicket.save();
- 
-    return res.status(201).json({ success: true, ticket: newTicket });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Ticket Raised Successfully',
+      ticket: newTicket
+    });
+
   } catch (err) {
     console.error('❌ Error raising ticket:', err);
     return res.status(500).json({ message: 'Failed to Raise Ticket' });
   }
 };
+
+
  
  
  
 //✅ Get all tickets raised by a driver (for now, dummy - real would use driverId)
 const getTickets = async (req, res) => {
   try {
-    const userId = req.driver._id;
+    const driverId = req.driver._id;
     
-    console.log('Fetching tickets for user:', userId,);
+    console.log('Fetching tickets for driver:', driverId,);
  
-    const tickets = await Ticket.find({ userId}).sort({ createdAt: -1 });
+    const tickets = await Ticket.find({
+      $or:[
+        {driverId:driverId},
+        {driverAuthId:driverId}
+      ]
+    }).sort({ createdAt: -1 });
+    console.log('Tickets:', tickets);
  
-    return res.status(200).json({ tickets, success: true });
+    return res.status(200).json({ 
+      success: true,
+      message: 'All Tickets fetched successfully',
+      tickets
+      });
   } catch (err) {
     console.error('Error fetching tickets:', err);
     return res.status(500).json({ message: 'Failed to fetch Tickets' });
@@ -103,73 +156,55 @@ const sendMessage = async (req, res) => {
   try {
     const { ticketId } = req.params;
     const { content } = req.body;
- 
-    // Simulated driverId from auth middleware (you must implement it)
-   const userId = req.driver._id // replace this with req.user.id
+
+    const driverId = req.driver._id; // from auth middleware
     const senderType = req.driver.type || 'Driver';
-    const receiverId = 'SupportTeam'
-    const receiverType = 'Support'; 
- 
+
     if (!content) {
       return res.status(400).json({ message: "Message content is required" });
     }
- 
-    // ✅ Validate that ticket exists
-    const ticketExists = await Ticket.findOne({ ticketId });
-    if (!ticketExists) return res.status(404).json({ message: "Ticket not found" });
- 
+
+    if(!mongoose.Types.ObjectId.isValid(ticketId)){
+      return res.status(400).json({ message: "Invalid ticket ID" });
+    }
+    // ✅ Validate ticket exists
+    const ticket = await Ticket.findById(ticketId);
+    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+
+    // ✅ Find the assigned admin's _id from the ticket
+    const admin = await Admin.findById(ticket.adminId);
+    if (!admin) return res.status(404).json({ message: "Admin not found for this ticket" });
+
     // ✅ Create and save message
     const newMessage = new Message({
-      senderId: userId,
-      senderType,
-      receiverId,
-      receiverType,
-      content,
       ticketId,
+      senderId: driverId,
+      senderType,
+      receiverId: admin._id,      // actual ObjectId
+      receiverType: 'Admin',
+      content,
       read: false
     });
- 
+
     await newMessage.save();
- 
-    res.status(201).json({ success: true, message: newMessage });
- 
+
+    res.status(201).json({ 
+      success: true,
+      message:"Message sent Successfully", 
+      newMessage 
+    });
+
   } catch (err) {
     console.error("Message send error:", err);
     res.status(500).json({ message: "Failed to send Message" });
   }
 };
- 
-//✅ Update Ticket Status
-const updateTicketStatus = async (req, res) => {
-  try {
-    const { ticketId } = req.params;
-    const { status } = req.body;
- 
-    if (!['Ongoing', 'Solved'].includes(status)) {
-      return res.status(400).json({ message: 'Invalid status' });
-    }
- 
-    const updatedTicket = await Ticket.findOneAndUpdate(
-      { ticketId },
-      { status },
-      { new: true }
-    );
- 
-    if (!updatedTicket) {
-      return res.status(404).json({ message: 'Ticket not found' });
-    }
- 
-    res.status(200).json({ success: true, ticket: updatedTicket });
-  } catch (err) {
-    console.error('Error updating ticket status:', err);
-    res.status(500).json({ message: 'Failed to Update TicketStatus' });
-  }
-};
- 
+
+
 module.exports = {
   raiseTicket,
   getTickets,
   getTicketMessages,
   sendMessage,
-  updateTicketStatus
+
 };

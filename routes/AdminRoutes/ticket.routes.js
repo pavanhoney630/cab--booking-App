@@ -8,7 +8,7 @@ const {
 } = require('../../controllers/AdminControllers/ticket.controller');
  
 router.get('/getAllTickets', getAllTickets);
-router.get('/getMessagesById/:id', getMessagesByTicketId);
+router.get('/getMessagesById/:ticketId', getMessagesByTicketId);
 router.put('/updatedTicketStatus/:ticketId', updateTicketStatus);
 router.get('/getAllUserType', GetalluserType);
  
