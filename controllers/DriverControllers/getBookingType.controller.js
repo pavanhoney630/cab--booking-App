@@ -45,9 +45,11 @@ const getBookingsByType = async (req, res) => {
       });
     }
 
+    // ✅ Added rideType filter here
     const baseQuery = {
       bookingType: "Online Booking",
       rideStatus: { $in: ["Pending", "Ongoing"] },
+      rideType: "One Way", // <-- Only One Way rides
       cabDetails: { $in: driverCabs.map((cab) => cab._id) },
     };
 
@@ -56,8 +58,8 @@ const getBookingsByType = async (req, res) => {
     if (type === "Online") {
       rides = await Ride.find({
         ...baseQuery,
-        assignedDriver: { $ne: driverId }, // ✅ FIXED: Exclude already accepted rides
-        deniedByDrivers: { $ne: driverId }, // ✅ FIXED: Exclude denied ones
+        assignedDriver: { $ne: driverId }, // exclude already accepted
+        deniedByDrivers: { $ne: driverId }, // exclude denied ones
       })
         .populate("user", "fullName phoneNumber")
         .populate({
@@ -80,35 +82,29 @@ const getBookingsByType = async (req, res) => {
         .lean();
     }
 
-    const processedRides = await Promise.all(
-      rides.map(async (ride) => {
-        return {
-          rideId: ride._id,
-          rideType: ride.rideType,
-          customerName:
-            ride.userFor === "For Me"
-              ? ride.user?.fullName || "Customer"
-              : ride.forOthers?.fullName || "Customer",
-          customerPhoneNumber: ride?.user.phoneNumber,
-          distance: ride.distance ? `${ride.distance}` : "0 KM",
-          pickupLocation: {
-            address: ride.pickupLocation,
-          },
-          dropLocation: ride.dropLocation,
-          pickupDateTime:
-            ride.pickups === "Pickup Later"
-              ? `${formatDate(ride.pickupLater?.pickupDate)}, ${
-                  ride.pickupLater?.pickupTime
-                }`
-              : `Today, ${formatTime(ride.createdAt)}`,
-          paymentMethod: ride.paymentMethod || "Cash",
-          amount: ride.fareEstimate?.pendingAmount || 0,
-          status: ride.rideStatus || "Pending",
-          bookingType: "Online Booking",
-          isAssigned: type === "Accepted",
-        };
-      })
-    );
+    const processedRides = rides.map((ride) => ({
+      rideId: ride._id,
+      rideType: ride.rideType,
+      customerName:
+        ride.userFor === "For Me"
+          ? ride.user?.fullName || "Customer"
+          : ride.forOthers?.fullName || "Customer",
+      customerPhoneNumber: ride?.user.phoneNumber,
+      distance: ride.distance ? `${ride.distance}` : "0 KM",
+      pickupLocation: {
+        address: ride.pickupLocation,
+      },
+      dropLocation: ride.dropLocation,
+      pickupDateTime:
+        ride.pickups === "Pickup Later"
+          ? `${formatDate(ride.pickupLater?.pickupDate)}, ${ride.pickupLater?.pickupTime}`
+          : `Today, ${formatTime(ride.createdAt)}`,
+      paymentMethod: ride.paymentMethod || "Cash",
+      amount: ride.fareEstimate?.pendingAmount || 0,
+      status: ride.rideStatus || "Pending",
+      bookingType: "Online Booking",
+      isAssigned: type === "Accepted",
+    }));
 
     return res.status(200).json({
       success: true,
