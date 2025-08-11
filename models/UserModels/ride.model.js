@@ -84,7 +84,7 @@ const rentalRideSchema = new mongoose.Schema(
     },
     rideStatus: {
       type: String,
-      enum: ["Pending", "Ongoing", "Completed", "Cancelled"],
+      enum: ["Pending", "Ongoing", "In Progress", "Completed", "Cancelled"],
       default: "Pending",
     },
     paymentMethod: {
@@ -156,11 +156,11 @@ const rentalRideSchema = new mongoose.Schema(
         "Others"
           ],
     },
-    OnlineBookingType: {
-      type: String,
-      enum: ["Online Booking", "Accepted Booking"],
-      default: "OnlineBooking",
-    },
+    // OnlineBookingType: {
+    //   type: String,
+    //   enum: ["Online Booking", "Accepted Booking"],
+    //   default: "OnlineBooking",
+    // },
  
   
     ratings:{
@@ -181,6 +181,9 @@ const rentalRideSchema = new mongoose.Schema(
     otp: {
       type: String,
     }, 
+    rideOtp: {
+      type: String,
+    },
   },
   { timestamps: true }
 );

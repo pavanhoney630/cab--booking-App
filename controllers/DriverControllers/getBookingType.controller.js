@@ -128,7 +128,6 @@ const getBookingsByType = async (req, res) => {
  
 
 
-
 //✅ Handle Driver Response
 const handleDriverResponse = async (req, res) => {
   try {
@@ -402,70 +401,6 @@ const getUserBookingRideById = async (req, res) => {
   }
 };
 
-//✅ Verify Ride Booking OTP
-const verifyRideBookingOTP = async (req, res) => {
-  try {
-    const { rideId } = req.params;
-    const { rideType, otp } = req.body
-    const driverId = req.auth?.id;
-
-    if (!rideId || !otp || !rideType) {
-      return res.status(400).json({
-        success: false,
-        message: "Ride ID, OTP, and ride type are required",
-      });
-    }
-
-    if (!["Online", "Advance"].includes(rideType)) {
-      return res.status(400).json({
-        success: false,
-        message: "Ride type must be 'Online' or 'Advance'",
-      });
-    }
-
-    const Model = rideType === "Online" ? Ride : Booking;
-    const ride = await Model.findById(rideId);
-
-    if (!ride) {
-      return res.status(404).json({
-        success: false,
-        message: "Ride not found",
-      });
-    }
-
-    // ✅ Convert both values to string before comparison
-    if (
-      !ride.assignedDriver ||
-      String(ride.assignedDriver) !== String(driverId)
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "You are not authorized to verify OTP for this ride",
-      });
-    }
-
-    // ✅ OTP match
-    if (String(ride.otp) !== String(otp)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid OTP",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "OTP verified. Ride started successfully.",
-      ride,
-    });
-  } catch (error) {
-    console.error("Error in verifyRideBookingOTP:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to verify OTP",
-    });
-  }
-};
-
 //✅ Driver Reach Location
 const driverReachLocation = async (req, res) => {
   try {
@@ -584,6 +519,74 @@ const driverReachLocation = async (req, res) => {
       success: false,
       message: "Failed To Generate OTP",
       error: error.message,
+    });
+  }
+};
+
+//✅ Verify Ride Booking OTP
+const verifyRideBookingOTP = async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { rideType, otp } = req.body
+    const driverId = req.auth?.id;
+
+    if (!rideId || !otp || !rideType) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID, OTP, and ride type are required",
+      });
+    }
+
+    if (!["Online", "Advance"].includes(rideType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride type must be 'Online' or 'Advance'",
+      });
+    }
+
+    const Model = rideType === "Online" ? Ride : Booking;
+    const ride = await Model.findById(rideId);
+
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
+    }
+
+    // ✅ Convert both values to string before comparison
+    if (
+      !ride.assignedDriver ||
+      String(ride.assignedDriver) !== String(driverId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to verify OTP for this ride",
+      });
+    }
+
+    // ✅ OTP match
+    if (String(ride.otp) !== String(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP",
+      });
+    }
+
+    // ✅ Change ride status from Ongoing → In Progress
+    ride.rideStatus = "In Progress";
+    await ride.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified. Ride started successfully.",
+      ride,
+    });
+  } catch (error) {
+    console.error("Error in verifyRideBookingOTP:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify OTP",
     });
   }
 };
@@ -725,6 +728,196 @@ const cancelRideByDriver = async (req, res) => {
 };
  
 
+ //✅ Complete Ride By Driver
+const driverCompleteRide = async (req, res) => {
+  try {
+    const driverId = req.auth?.id;
+    const { bookingId } = req.params;
+ 
+    if (!driverId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized: Driver ID missing",
+      });
+    }
+ 
+    if (!bookingId) {
+      return res.status(400).json({
+        success: false,
+        message: "Booking ID is required",
+      });
+    }
+ 
+    let ride = await Ride.findById(bookingId);
+    let model = "Ride";
+ 
+    if (!ride) {
+      ride = await Booking.findById(bookingId);
+      model = "Booking";
+    }
+ 
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found in Rental or Booking model",
+      });
+    }
+ 
+    // Booking-specific checks
+    if (model === "Booking") {
+      if (
+        ride.bookingStatus === "Driver Cancelled" ||
+        ride.bookingStatus === "Cancelled"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Cannot generate OTP. Booking has been cancelled.",
+        });
+      }
+ 
+      if (!ride.driverEmail || ride.bookingStatus !== "In Process") {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Cannot generate OTP. Booking must be in 'In Process' state and have a driver assigned.",
+        });
+      }
+    }
+ 
+    // Check if driver is assigned to this ride
+    if (!ride.assignedDriver) {
+      return res.status(400).json({
+        success: false,
+        message: "No driver assigned to this ride",
+      });
+    }
+ 
+    if (ride.assignedDriver.toString() !== driverId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not the assigned driver for this ride",
+      });
+    }
+ 
+    // Generate 4-digit OTP
+    const rideOtp = Math.floor(1000 + Math.random() * 9000).toString();
+ 
+    // For RentalRide, only update OTP without changing status
+    if (model === "Ride") {
+      await Ride.findByIdAndUpdate(
+        bookingId,
+        { rideOtp },
+        { runValidators: false }
+      );
+    }
+    // For Booking, update normally
+    else {
+      ride.rideOtp = rideOtp;
+      await ride.save();
+    }
+ 
+    // Fetch userId to notify
+    let userId = null;
+ 
+    if (model === "Ride") {
+      userId = ride.user;
+    } else {
+      const user = await UserModel.findOne({ email: ride.userEmail });
+      if (user) {
+        userId = user._id;
+      }
+    }
+ 
+    if (userId) {
+      await userNotificationModel.create({
+        userId,
+        title: "OTP for Ride Verification",
+        message: `Your Ride is completed. Please share this OTP: ${rideOtp} with the driver.,`,
+      });
+    }
+ 
+    return res.status(200).json({
+      success: true,
+      message: `OTP generated and saved successfully in ${model}`,
+      rideOtp,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed To Generate OTP",
+      error: error.message,
+    });
+  }
+};
+ 
+//✅ Verify Complete Ride Booking OTP
+const verifyCompleteRideBookingOTP = async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { rideType, rideOtp } = req.body;
+    const driverId = req.auth?.id;
+ 
+    if (!rideId || !rideOtp || !rideType) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID, OTP, and ride type are required",
+      });
+    }
+ 
+    if (!["Online", "Advance"].includes(rideType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Ride type must be 'Online' or 'Advance'",
+      });
+    }
+ 
+    const Model = rideType === "Online" ? Ride : Booking;
+    const ride = await Model.findById(rideId);
+    console.log("ride", ride);
+ 
+    if (!ride) {
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
+    }
+ 
+    // ✅ Convert both values to string before comparison
+    if (
+      !ride.assignedDriver ||
+      String(ride.assignedDriver) !== String(driverId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to verify OTP for this ride",
+      });
+    }
+ 
+    // ✅ OTP match
+    if (String(ride.rideOtp) !== String(rideOtp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP",
+      });
+    }
+    console.log("ride", ride);
+ 
+    ride.rideStatus = "Completed";
+    await ride.save();
+ 
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified. Ride completed successfully.",
+    });
+  } catch (error) {
+    console.error("Error in verifyRideBookingOTP:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify OTP",
+    });
+  }
+};
+
 
 
 module.exports = {
@@ -734,4 +927,6 @@ module.exports = {
   verifyRideBookingOTP,
   driverReachLocation,
   cancelRideByDriver,
+  driverCompleteRide,
+  verifyCompleteRideBookingOTP,
 };
