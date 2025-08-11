@@ -83,7 +83,8 @@ const getBookingsByType = async (req, res) => {
     const processedRides = await Promise.all(
       rides.map(async (ride) => {
         return {
-          id: ride._id,
+          rideId: ride._id,
+          rideType: ride.rideType,
           customerName:
             ride.userFor === "For Me"
               ? ride.user?.fullName || "Customer"
@@ -103,7 +104,7 @@ const getBookingsByType = async (req, res) => {
           paymentMethod: ride.paymentMethod || "Cash",
           amount: ride.fareEstimate?.pendingAmount || 0,
           status: ride.rideStatus || "Pending",
-          type: "Online Booking",
+          bookingType: "Online Booking",
           isAssigned: type === "Accepted",
         };
       })
