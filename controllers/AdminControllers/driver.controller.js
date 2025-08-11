@@ -560,9 +560,9 @@ const getViewDriverBookingRideHistoryDetails = async (req, res) => {
 
       query.createdAt = { $gte: startDate, $lte: endDate };
     }
-    const totalRides = await Ride.countDocuments(query);
+    const totalRides = await RideModel.countDocuments(query);
 
-    const rides = await Ride.find(query)
+    const rides = await RideModel.find(query)
       .sort({ createdAt: -1 }) // Always newest rides first
       .skip(skip)
       .limit(limit)
@@ -607,7 +607,7 @@ const getViewDriverBookingRideHistoryDetails = async (req, res) => {
     console.error("Ride history fetch error:", error);
     return res.status(500).json({
       success: false,
-      message: "Something went wrong while fetching ride history",
+      message: "Failed To Fetch View Ride Booking History",
     });
   }
 };
@@ -625,7 +625,7 @@ const getParticularDriverRideHistoryById = async (req, res) => {
     }
 
     // Use assignedDriver field for both driver types
-    const rides = await Ride.find({ assignedDriver: id })
+    const rides = await RideModel.find({ assignedDriver: id })
       .sort({ createdAt: -1 })
       .populate("assignedDriver") // Populate the driver info
       .populate("user", "fullName email")
