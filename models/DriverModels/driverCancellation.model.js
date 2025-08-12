@@ -19,16 +19,7 @@ const driverCancellationSchema = new mongoose.Schema(
     },
     driverCancellationReason: {
       type: String,
-      enum: [  "Long Pickup Distances",
-    "Waiting Times",
-    "Vehicle Issues",
-    "Personal Emergencies",
-    "Duplicate Booking",
-    "Customer Requested Cancellation",
-    "Road or Traffic Issues",
-     "Others"
-        ],
-      required: true,
+      required: false,
     },
     driverBookingStatus: {
       type: String,

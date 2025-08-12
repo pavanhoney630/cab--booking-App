@@ -6,9 +6,11 @@ const Driver = require("../models/AdminModels/driver.model");
 const getDriverModelType = async (driverId) => {
   try {
     const driverAuth = await DriverAuth.findById(driverId);
+    console.log("driverAuth", driverAuth)
     if (driverAuth) return { model: "DriverAuth", doc: driverAuth };
  
     const driver = await Driver.findById(driverId);
+    console.log("driver", driver)
     if (driver) return { model: "Driver", doc: driver };
  
     return null;

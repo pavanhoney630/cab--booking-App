@@ -11,6 +11,7 @@ const mongoose = require("mongoose");
 const getDriverHistory = async (req, res) => {
   try {
     const driverId = req.auth.id;
+    console.log("driverId", driverId)
     const { status = "All", fromDate, toDate } = req.query;
  
     const query = {
@@ -41,9 +42,9 @@ const getDriverHistory = async (req, res) => {
     ]);
  
     const allRides = [...rides, ...bookings];
- 
+ console.log("allRides", allRides )
     const cabDetailIds = rides.map((r) => r.cabDetails).filter(Boolean);
-    const assignDriverIds = bookings.map((b) => b.assignDriver).filter(Boolean);
+    const assignDriverIds = bookings.map((b) => b.assignedDriver).filter(Boolean);
  
     const cabs = await Cab.find({
       $or: [
@@ -66,9 +67,9 @@ const getDriverHistory = async (req, res) => {
         if (cab) cabImage = cab.image;
       }
  
-      if (!cabImage && ride?.assignDriver) {
+      if (!cabImage && ride?.assignedDriver) {
         const cab = cabs.find(
-          (c) => c.driverName?.toString() === ride.assignDriver?.toString()
+          (c) => c.driverName?.toString() === ride.assignedDriver?.toString()
         );
         if (cab) cabImage = cab.image;
       }
@@ -86,15 +87,16 @@ const getDriverHistory = async (req, res) => {
         cabImage,
       };
     });
+    console.log("result", result)
  
-    res.json({
+    return res.json({
       success: true,
-      message: "Driver Ride Histiry fetched Successfully",
+      message: "Driver Ride History fetched Successfully",
       rideHistory: result,
     });
   } catch (error) {
     console.error("getDriverHistory error:", error);
-    res.status(500).json({ success: false, message: "Internal server error" });
+   return res.status(500).json({ success: false, message: "Failed To Fetch Driver Ride History" });
   }
 };
  

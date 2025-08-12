@@ -11,7 +11,7 @@ const getDistanceTime = async (origin, destination) => {
  
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
  
-  const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(
+  const url = `https://maps.gomaps.pro/maps/api/distancematrix/json?origins=${encodeURIComponent(
     origin
   )}&destinations=${encodeURIComponent(destination)}&key=${apiKey}`;
  
@@ -58,7 +58,7 @@ const getAddressCoordinate = async (address) => {
   try {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     const response = await axios.get(
-      `https://maps.googleapis.com/maps/api/geocode/json`,
+      `https://maps.gomaps.pro/maps/api/geocode/json`,
       {
         params: {
           address: address,
@@ -90,7 +90,7 @@ const getAutoCompleteSuggestions = async (input) => {
   }
 
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-  const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(
+  const url = `https://maps.gomaps.pro/maps/api/place/autocomplete/json?input=${encodeURIComponent(
     input
   )}&key=${apiKey}`;
 

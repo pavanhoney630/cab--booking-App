@@ -40,7 +40,7 @@ const rentalRideSchema = new mongoose.Schema(
   {
     rideBookingId: {
       type: String,
-      required: true,
+      // required: false
     },
     rideType: {
       type: String,

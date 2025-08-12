@@ -12,6 +12,8 @@ const { generateRideUniqueBookingId } = require("../../utils/bookingId");
 const { getDriverModelType } = require("../../utils/driverHelper");
 const mongoose = require("mongoose");
 const { formatDate } = require("../../utils/driverHelper");
+const { createRidePaymentEntry, checkDriverAchievements } = require("../../utils/driverRewards");
+const DriverCancellation = require("../../models/DriverModels/driverCancellation.model")
 
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
@@ -539,16 +541,18 @@ const confirmRideBooking = async (req, res) => {
     const { vehicleType, couponCode } = req.body;
 
     if (!rideId) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Ride ID is required" });
+      return res.status(400).json({
+        success: false,
+        message: "Ride ID is required",
+      });
     }
 
     const ride = await Ride.findById(rideId).populate("cabDetails");
     if (!ride) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Ride not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Ride not found",
+      });
     }
 
     let selectedVehicleType =
@@ -560,7 +564,7 @@ const confirmRideBooking = async (req, res) => {
       });
     }
 
-    // ✅ Get baseFare from fareEstimate
+    // ✅ Extract base fare
     let baseFare = 0;
     if (
       ride.fareEstimate &&
@@ -581,10 +585,10 @@ const confirmRideBooking = async (req, res) => {
       });
     }
 
+    // ✅ Coupon discount logic
     let discountPercent = 0;
     let discountAmount = 0;
 
-    // ✅ Apply coupon if provided
     if (couponCode) {
       const couponDoc = await offerModel.findOne({
         couponCode,
@@ -607,14 +611,14 @@ const confirmRideBooking = async (req, res) => {
 
     const totalAmount = Math.round(baseFare - discountAmount);
 
-    // ✅ Default calculation
+    // ✅ Advance & pending amounts
     let advanceAmount = Math.round(totalAmount * 0.2);
     let pendingAmount = totalAmount - advanceAmount;
 
-    // ✅ Adjust if advance already paid
+    // If advance already paid, adjust values
     if (["Advance Paid", "Paid"].includes(ride.paymentStatus)) {
-      advanceAmount = 0;
-      pendingAmount = totalAmount; // or totalAmount - actual advance paid, if tracked separately
+      // advanceAmount = 0;
+      pendingAmount = totalAmount;
     }
 
     // ✅ Assign cabDetails if not already set
@@ -634,11 +638,10 @@ const confirmRideBooking = async (req, res) => {
       ride.cabDetails = cab._id;
     }
 
-    // ✅ Update ride
+    // ✅ Update ride without adding extra response data
     ride.rideStatus = "Pending";
-    ride.paymentStatus = ride.paymentStatus || "Unpaid"; // don't overwrite if already paid
+    ride.paymentStatus = ride.paymentStatus || "Unpaid";
     ride.couponCode = couponCode || undefined;
-
     ride.fareEstimate = {
       ...(ride.fareEstimate || {}),
       selectedVehicleType,
@@ -652,14 +655,10 @@ const confirmRideBooking = async (req, res) => {
 
     await ride.save();
 
-    const updatedRide = await Ride.findById(ride._id).populate("cabDetails");
-
     return res.status(200).json({
       success: true,
       message: "Ride confirmed and updated successfully",
       data: {
-        rideStatus: updatedRide.rideStatus,
-        paymentStatus: updatedRide.paymentStatus,
         selectedVehicleType,
         baseFare,
         discountPercent,
@@ -678,6 +677,7 @@ const confirmRideBooking = async (req, res) => {
     });
   }
 };
+
 
 
 //✅ pay Advance Payment
@@ -962,21 +962,25 @@ const payRemainingPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid payment method" });
     }
 
-    const ride = await Ride.findById(rideId).populate("cabDetails").populate("user").session(session);
+    const ride = await Ride.findById(rideId)
+      .populate("cabDetails")
+      .populate("user")
+      .session(session);
 
     if (!ride) {
       await session.abortTransaction();
       return res.status(404).json({ success: false, message: "Ride not found" });
     }
 
+    // ✅ NEW CONDITION: If already paid, return error immediately
     if (ride.paymentStatus === "Paid") {
       await session.abortTransaction();
-      return res.status(400).json({ success: false, message: "Already paid" });
+      return res.status(400).json({ success: false, message: "Remaining Payment is already paid" });
     }
 
     if (ride.paymentStatus !== "Advance Paid") {
       await session.abortTransaction();
-      return res.status(400).json({ success: false, message: "Advance must be paid first" });
+      return res.status(400).json({ success: false, message: "Advance Payment must be paid first" });
     }
 
     const pendingAmount = ride.fareEstimate?.pendingAmount;
@@ -991,7 +995,6 @@ const payRemainingPayment = async (req, res) => {
     if (paymentMethod === "Cash") {
       const now = new Date();
       ride.paymentStatus = "Paid";
-      ride.rideStatus = "Completed";
       ride.paymentMethod = paymentMethod;
       ride.paymentCompletedAt = now;
       ride.completedAt = now;
@@ -1001,6 +1004,7 @@ const payRemainingPayment = async (req, res) => {
       const driverInfo = await getDriverModelType(ride.assignedDriver);
       if (!driverInfo) throw new Error("Driver not found");
 
+      // ✅ REMOVED ride.rideStatus === "Completed" check
       await createRidePaymentEntry(
         ride.assignedDriver,
         driverInfo.model,
@@ -1018,6 +1022,7 @@ const payRemainingPayment = async (req, res) => {
       });
 
       await checkDriverAchievements(ride.assignedDriver, session);
+
       await session.commitTransaction();
 
       return res.status(200).json({
@@ -1059,8 +1064,6 @@ const payRemainingPayment = async (req, res) => {
           console.log("Failed to fetch existing link:", e.message);
         }
       }
-
-
 
       const callbackUrl = `${process.env.BASE_URL}/api/ride/remaining-payment/verify-final`;
 
@@ -1118,33 +1121,34 @@ const payRemainingPayment = async (req, res) => {
   }
 };
 
+
 //✅ Verify Remaining Payment
- 
+
 const verifyRemainingPayment = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
- 
+
   try {
     const {
       razorpay_payment_link_id,
       razorpay_payment_link_status,
       razorpay_payment_id,
-     
+
     } = req.query;
- 
+
     if (!razorpay_payment_link_id) {
       await session.abortTransaction();
       return res.status(400).json({ success: false, message: "Missing payment link ID" });
     }
- 
+
     const paymentLink = await razorpay.paymentLink.fetch(razorpay_payment_link_id);
     const rideId = paymentLink.reference_id;
- 
+
     if (!rideId || !mongoose.Types.ObjectId.isValid(rideId)) {
       await session.abortTransaction();
       return res.status(400).json({ success: false, message: "Invalid ride ID" });
     }
- 
+
     if (paymentLink.status !== "paid") {
       const msg = `Payment not completed. Status: ${paymentLink.status}`;
       await session.abortTransaction();
@@ -1154,13 +1158,13 @@ const verifyRemainingPayment = async (req, res) => {
         redirectUrl: `${process.env.FRONTEND_URL}/payment-failed?error=${encodeURIComponent(msg)}`,
       });
     }
- 
+
     const ride = await Ride.findById(rideId).session(session);
     if (!ride) {
       await session.abortTransaction();
       return res.status(404).json({ success: false, message: "Ride not found" });
     }
- 
+
     if (ride.paymentStatus === "Paid") {
       await session.abortTransaction();
       return res.status(200).json({
@@ -1169,10 +1173,10 @@ const verifyRemainingPayment = async (req, res) => {
         redirectUrl: `${process.env.FRONTEND_URL}/payment-success?rideId=${ride._id}`,
       });
     }
- 
- const generateTransactionId = () => `TXN${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const generateTransactionId = () => `TXN${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
     const transactionId = generateTransactionId();
- 
+
     ride.paymentStatus = "Paid";
     ride.rideStatus = "Completed";
     ride.paymentLinkFinalStatus = razorpay_payment_link_status;
@@ -1180,17 +1184,17 @@ const verifyRemainingPayment = async (req, res) => {
     ride.paymentCompletedAt = new Date();
     ride.completedAt = new Date();
     ride.transactionId = transactionId;
- 
+
     await ride.save({ session });
- 
+
     const driverInfo = await getDriverModelType(ride.assignedDriver);
     if (!driverInfo) throw new Error("Driver not found");
- 
+
     const pendingAmount = ride.fareEstimate?.pendingAmount;
     if (!pendingAmount || pendingAmount <= 0) {
       throw new Error("Invalid pending amount");
     }
- 
+
     await createRidePaymentEntry(
       ride.assignedDriver,
       driverInfo.model,
@@ -1200,19 +1204,19 @@ const verifyRemainingPayment = async (req, res) => {
       ride.razorpayFinalPaymentId,
       session
     );
- 
-  await DriverCancellation.create({
-  rideId: ride._id,
-  driverId: ride.assignedDriver,
-  driverModel: driverInfo.model,  // dynamically use same model
-  driverBookingStatus: "Completed"
-});
- 
+
+    await DriverCancellation.create({
+      rideId: ride._id,
+      driverId: ride.assignedDriver,
+      driverModel: driverInfo.model,  // dynamically use same model
+      driverBookingStatus: "Completed"
+    });
+
     await checkDriverAchievements(ride.assignedDriver, session);
     await session.commitTransaction();
- 
+
     const updatedRide = await Ride.findById(rideId).populate("user");
- 
+
     return res.status(200).json({
       success: true,
       message: "Payment verified",
