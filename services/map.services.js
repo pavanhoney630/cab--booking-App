@@ -71,7 +71,7 @@ const getAddressCoordinate = async (address) => {
     if (response.data.results && response.data.results.length > 0) {
       const location = response.data.results[0].geometry.location;
       return {
-        ltd: location.lat,
+        lat: location.lat,
         lng: location.lng,
       };
     } else {

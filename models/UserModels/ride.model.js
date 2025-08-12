@@ -73,8 +73,17 @@ const rentalRideSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    pickupCoordinates: {
+      lat: { type: Number },
+      lng: { type: Number }
+    },
     dropLocation: {
       type: String,
+    },
+  
+    dropCoordinates: {
+      lat: { type: Number },
+      lng: { type: Number }
     },
     enterFirstStop: {
       type: String,
@@ -154,18 +163,18 @@ const rentalRideSchema = new mongoose.Schema(
         "Customer Requested Cancellation",
         "Road or Traffic Issues",
         "Others"
-          ],
+      ],
     },
     // OnlineBookingType: {
     //   type: String,
     //   enum: ["Online Booking", "Accepted Booking"],
     //   default: "OnlineBooking",
     // },
- 
-  
-    ratings:{
-      type:Number,
-      default:0
+
+
+    ratings: {
+      type: Number,
+      default: 0
     },
     assignedDriver: {
       type: mongoose.Schema.Types.ObjectId,
@@ -180,7 +189,7 @@ const rentalRideSchema = new mongoose.Schema(
     ],
     otp: {
       type: String,
-    }, 
+    },
     rideOtp: {
       type: String,
     },

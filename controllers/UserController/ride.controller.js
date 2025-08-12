@@ -14,6 +14,7 @@ const mongoose = require("mongoose");
 const { formatDate } = require("../../utils/driverHelper");
 const { createRidePaymentEntry, checkDriverAchievements } = require("../../utils/driverRewards");
 const DriverCancellation = require("../../models/DriverModels/driverCancellation.model")
+const { getAddressCoordinate } = require("../../services/map.services");
 
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
@@ -177,7 +178,13 @@ const oneWayRideBooking = async (req, res) => {
       });
     }
 
+
     const uniqueRideBookingId = await generateRideUniqueBookingId();
+
+    
+    const pickupCoords = await getAddressCoordinate(pickupLocation);
+    const dropCoords = await getAddressCoordinate(dropLocation);
+
 
     const rideData = new Ride({
       rideBookingId: uniqueRideBookingId,
@@ -187,7 +194,9 @@ const oneWayRideBooking = async (req, res) => {
       userFor,
       user: req.user._id,
       pickupLocation,
+      pickupCoordinates: pickupCoords,
       dropLocation,
+      dropCoordinates: dropCoords,
       ...(enterFirstStop && { enterFirstStop }),
       ...(enterAnotherStop && { enterAnotherStop }),
       fareEstimate,
@@ -209,15 +218,17 @@ const oneWayRideBooking = async (req, res) => {
         pickups,
         userFor,
         pickupLocation,
+        pickupCoordinates: rideData.pickupCoordinates,
         bookingType: rideData.bookingType,
         dropLocation,
+        dropCoordinates: rideData.dropCoordinates,
         ...(enterFirstStop && { enterFirstStop }),
         ...(enterAnotherStop && { enterAnotherStop }),
         fareEstimate,
         rideStatus: rideData.rideStatus,
         paymentStatus: rideData.paymentStatus,
         cabOptions,
-        distance: `${calculatedDistance} km`,
+        distance:` ${calculatedDistance} km`,
         duration: calculatedDuration,
         createdAt: rideData.createdAt,
       },
@@ -231,6 +242,7 @@ const oneWayRideBooking = async (req, res) => {
     });
   }
 };
+
 
 //✅ Book Ride for Rental and OutStation
 const rentalOutStationRideBooking = async (req, res) => {

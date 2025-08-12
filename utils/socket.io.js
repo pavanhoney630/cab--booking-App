@@ -196,10 +196,50 @@ const initializeSocket = (server) => {
         console.error("❌ Error marking driver-user messages as read:", error);
       }
     });
-  });
+    socket.on('joinRideRoom', (data) => {
+      const { rideId, driverId } = data || {};
+      if (!rideId || !driverId) {
+        return socket.emit('error', { message: 'rideId and driverId are required to join ride room' });
+      }
+      socket.join(rideId);
+      console.log(`Driver [${driverId}] joined ride room: ${rideId}`);
+    });
+  
+    // Driver sends live location updates during the ride
+    socket.on('driverLiveLocation', (data) => {
+      const { rideId, driverId, lat, lng, heading, speed } = data || {};
+      if (!rideId || !driverId || lat == null || lng == null) {
+        return socket.emit('error', { message: 'Missing rideId, driverId, lat or lng in live location update' });
+      }
+  
+      // Broadcast live location update to everyone in the ride room (likely passenger client)
+      io.to(rideId).emit('updateDriverLocation', {
+        driverId,
+        lat,
+        lng,
+        heading: heading || null,
+        speed: speed || null,
+        timestamp: Date.now(),
+      });
+  
+      console.log(`Live location update from Driver [${driverId}] for ride [${rideId}]: ${lat}, ${lng}`);
+    });
+  
+    // Optionally handle disconnects or leave room
+    socket.on('leaveRideRoom', (data) => {
+      const { rideId } = data || {};
+      if (rideId) {
+        socket.leave(rideId);
+        console.log(`Socket ${socket.id} left ride room: ${rideId}`);
+      }
+    });
+  
+    });
+
+
  
   return io;
-};
+  }
  
 module.exports = {
   initializeSocket,
