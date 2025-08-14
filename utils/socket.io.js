@@ -114,84 +114,139 @@ const initializeSocket = (server) => {
  
     // 🔹 BOOKING-BASED CHAT (Driver ↔ User)
     socket.on('joinDriverUserChatRoom', async (data) => {
-      const { bookingId, userId, userType } = data;
- 
-      if (!bookingId || !userId || !userType) {
-        console.log("❌ Missing join data:", data);
-        return socket.emit('error', { message: 'Missing bookingId, userId, or userType' });
+      const { id, userId } = data; // id can be Booking _id or Ride _id
+     
+      if (!id || !userId) {
+        console.log("❌ Missing id or userId:", data);
+        return socket.emit('error', { message: 'Missing id or userId' });
       }
- 
-      socket.join(bookingId);
-      console.log(`✅ ${userType} [${userId}] joined booking room: ${bookingId}`);
- 
-      await DriverUserMessage.updateMany(
-        { bookingId, receiverId: userId, read: false },
-        { $set: { read: true } }
-      );
+     
+      try {
+        // Detect user type
+        let userType = 'User';
+        if (await DriverAuth.exists({ _id: userId })) {
+          userType = 'DriverAuth';
+        } else if (await Driver.exists({ _id: userId })) {
+          userType = 'Driver';
+        }
+     
+        // Detect if this is booking or ride
+        let query;
+        const bookingDoc = await Booking.findById(id).select("_id");
+        if (bookingDoc) {
+          query = { bookingId: bookingDoc._id };
+        } else {
+          const rideDoc = await Ride.findById(id).select("_id");
+          if (rideDoc) {
+            query = { rideId: rideDoc._id };
+          } else {
+            return socket.emit('error', { message: 'No booking or ride found' });
+          }
+        }
+     
+        socket.join(id);
+        console.log(`✅ ${userType} [${userId}] joined room: ${id}`);
+     
+        // Mark unread as read
+        await DriverUserMessage.updateMany(
+          { ...query, receiverId: userId, read: false },
+          { $set: { read: true } }
+        );
+     
+      } catch (err) {
+        console.error('❌ Error in joinDriverUserChatRoom:', err);
+        return socket.emit('error', { message: 'Failed to join room' });
+      }
     });
- 
+     
+     
+    // ✅ SEND driver-user chat (Booking or Ride)
     socket.on('driverUserChat', async (data) => {
       try {
-        console.log("📥 Received driverUserChat from frontend:", data);
- 
-        const {
-          bookingId,
-          senderId,
-          senderType,
-          receiverId,
-          receiverType,
-          content
-        } = data;
- 
-        if (!bookingId || !senderId || !senderType || !receiverId || !receiverType || !content) {
-          return socket.emit('error', { message: 'Missing driver-user chat fields' });
+        const { id, senderId, receiverId, receiverType, content } = data;
+     
+        if (!id || !senderId || !receiverId || !receiverType || !content) {
+          return socket.emit('error', { message: 'Missing required fields' });
         }
- 
+     
+        // Detect sender type
+        let senderType = 'User';
+        if (await DriverAuth.exists({ _id: senderId })) {
+          senderType = 'DriverAuth';
+        } else if (await Driver.exists({ _id: senderId })) {
+          senderType = 'Driver';
+        }
+     
+        // Detect booking or ride
+        let bookingId = null, rideId = null, bookingNumber = null;
+     
+        const bookingDoc = await Booking.findById(id).select("bookingId");
+        if (bookingDoc) {
+          bookingId = bookingDoc._id;
+          bookingNumber = bookingDoc.bookingId;
+        } else {
+          const rideDoc = await Ride.findById(id).select("rideBookingId");
+          if (rideDoc) {
+            rideId = rideDoc._id;
+            bookingNumber = rideDoc.rideBookingId;
+          } else {
+            return socket.emit('error', { message: 'No booking or ride found' });
+          }
+        }
+     
         const newChat = new DriverUserMessage({
+          bookingNumber,
           bookingId,
+          rideId,
           senderId,
           senderType,
           receiverId,
           receiverType,
           content,
-          read: false
+          read: false,
         });
- 
+     
         const savedChat = await newChat.save();
- 
+     
         const enrichedMessage = {
           ...savedChat.toObject(),
-          createdAt: savedChat.createdAt || new Date()
+          createdAt: savedChat.createdAt || new Date(),
         };
- 
-        io.to(bookingId).emit('receiveDriverUserChat', enrichedMessage);
-        console.log(`📤 Emitted driver-user message to [${bookingId}], enrichedMessage`);
+     
+        io.to(id).emit('receiveDriverUserChat', enrichedMessage);
+        console.log(`📤 Emitted driver-user message to room [${id}]`, enrichedMessage);
+     
       } catch (error) {
         console.error('❌ Driver-user chat error:', error);
         socket.emit('error', { message: 'Failed to send driver-user message' });
       }
     });
- 
-    // 🔹 OPTIONAL READ EVENTS
-    socket.on("markMessagesAsRead", async ({ ticketId, readerId }) => {
+     
+     
+     
+       // ✅ MARK messages as read (Booking or Ride)
+    socket.on('markDriverUserChatAsRead', async ({ id, readerId }) => {
       try {
-        await Message.updateMany(
-          { ticketId, receiverId: readerId, read: false },
-          { $set: { read: true } }
-        );
-        socket.emit("messagesMarkedRead", { ticketId });
-      } catch (error) {
-        console.error("❌ Error marking messages as read:", error);
-      }
-    });
- 
-    socket.on('markDriverUserChatAsRead', async ({ bookingId, readerId }) => {
-      try {
+        let query;
+        const bookingDoc = await Booking.findById(id).select("_id");
+        if (bookingDoc) {
+          query = { bookingId: bookingDoc._id };
+        } else {
+          const rideDoc = await Ride.findById(id).select("_id");
+          if (rideDoc) {
+            query = { rideId: rideDoc._id };
+          } else {
+            return socket.emit('error', { message: 'No booking or ride found' });
+          }
+        }
+     
         await DriverUserMessage.updateMany(
-          { bookingId, receiverId: readerId, read: false },
+          { ...query, receiverId: readerId, read: false },
           { $set: { read: true } }
         );
-        socket.emit("driverUserMessagesMarkedRead", { bookingId });
+     
+        socket.emit("driverUserMessagesMarkedRead", { id });
+     
       } catch (error) {
         console.error("❌ Error marking driver-user messages as read:", error);
       }

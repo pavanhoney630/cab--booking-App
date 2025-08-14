@@ -92,6 +92,6 @@ app.use("/api/rideDetails", userRideDetailsRoutes);
 app.use("/api/HelpSupport", userHelpSupportRoutes);
 
 //✅ Chat Routes
-
+app.use("/api/chat", driverUserChatRoutes);
 
 module.exports = app;

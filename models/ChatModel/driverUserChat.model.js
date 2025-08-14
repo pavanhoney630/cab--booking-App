@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
- 
+
 const driverUserMessageSchema = new mongoose.Schema({
   senderId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -24,13 +24,19 @@ const driverUserMessageSchema = new mongoose.Schema({
     required: true,
   },
   bookingId: {
-    type: String,
-    required: true,
+    type: mongoose.Schema.Types.ObjectId,
+    ref:"Booking"
   },
+  rideId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Ride',
+
+  },
+  bookingNumber: { type: String },
   read: {
     type: Boolean,
     default: false,
   },
 }, { timestamps: true });
- 
+
 module.exports = mongoose.model('DriverUserMessage', driverUserMessageSchema);
