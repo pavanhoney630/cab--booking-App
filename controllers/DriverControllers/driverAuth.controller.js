@@ -87,29 +87,40 @@ const signupDriver = async (req, res) => {
 //✅ login
 const loginDriver = async (req, res) => {
   try {
-    const { mobileNo } = req.body;
+    const { mobileNo, lat, lng } = req.body;
+ 
     if (!mobileNo)
       return res.status(400).json({ message: "Phone number is required" });
-
+ 
+    if (lat == null || lng == null)
+      return res.status(400).json({ message: "Latitude and longitude are required" });
+ 
     const isValidPhone = /^[6-9]\d{9}$/.test(mobileNo);
     if (!isValidPhone) {
       return res.status(400).json({ success: false, message: "Invalid mobile number format." });
     }
-
+ 
     const [adminDriver, selfRegisteredDriver] = await Promise.all([
       DriverModel.findOne({ mobileNo }),
       DriverAuthModel.findOne({ mobileNo }),
     ]);
-
+ 
     // ✅ Admin Driver => login directly without OTP
     if (adminDriver) {
+      // Update location
+      adminDriver.location = {
+        type: "Point",
+        coordinates: [lng, lat] // [longitude, latitude]
+      };
+      await adminDriver.save();
+ 
       const payload = {
         id: adminDriver._id,
         driverType: "Driver"
       };
-
+ 
       const token = jwt.sign(payload, process.env.JWT_SECRET);
-
+ 
       return res.status(200).json({
         success: true,
         message: "Login successful (admin-added driver)",
@@ -122,32 +133,40 @@ const loginDriver = async (req, res) => {
         isAdminAddedDriver: true
       });
     }
-
-    // ✅ DriverAuth => Send OTP
+ 
+    // ✅ Self-Registered Driver => Send OTP
     if (!selfRegisteredDriver) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-
+ 
+    // Update location for self-registered driver
+    selfRegisteredDriver.location = {
+      type: "Point",
+      coordinates: [lng, lat]
+    };
+    await selfRegisteredDriver.save();
+ 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
+ 
     await DriverAuthModel.updateOne(
       { mobileNo },
       { otp, otpExpiresAt }
     );
-
+ 
     return res.status(200).json({
       message: "OTP sent successfully",
       success: true,
       data: { otp, mobileNo },
       isAdminAddedDriver: false
     });
-
+ 
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
+ 
 
 //✅ verifyOtp
 const verifyOtpDriver = async (req, res) => {

@@ -71,8 +71,20 @@ const DriverAuthSchema = new mongoose.Schema(
       enum: ["Active", "Blocked"],
       default: "Active",
     },
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+        default: 'Point'
+      },
+      coordinates: {
+        type: [Number], // [longitude, latitude]
+      }
+    },
   },
   { timestamps: true }
 );
+
+DriverAuthSchema.index({ location: "2dsphere" });
 
 module.exports = mongoose.model("DriverAuth", DriverAuthSchema);

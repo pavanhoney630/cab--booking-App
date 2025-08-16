@@ -2,7 +2,7 @@ const axios = require("axios");
 const dotenv = require("dotenv");
 dotenv.config();
 const Driver = require("../models/AdminModels/driver.model");
-
+const DriverAuth = require("../models/DriverModels/driverAuth.model");
 // ✅ Get Distance and Duration between two locations using Go Maps API
 const getDistanceTime = async (origin, destination) => {
   if (!origin || !destination) {
@@ -111,17 +111,57 @@ const getAutoCompleteSuggestions = async (input) => {
 };
 
 // ✅ Get Driver's in the Radius
-const getDriversInTheRadius = async (ltd, lng, radius) => {
-  const driver = await Driver.find({
-    location: {
-      $geoWithin: {
-        $centerSphere: [[ltd, lng], radius / 6371],
-      },
-    },
-  });
-
-  return driver;
+const getDriversInTheRadius = async (lat, lng, radiusKm) => {
+  try {
+    // Validate inputs
+    if (
+      typeof lat !== "number" ||
+      typeof lng !== "number" ||
+      typeof radiusKm !== "number" ||
+      isNaN(lat) ||
+      isNaN(lng) ||
+      isNaN(radiusKm)
+    ) {
+      throw new Error("Invalid latitude, longitude, or radius");
+    }
+ 
+    if (radiusKm <= 0) {
+      throw new Error("Radius must be greater than zero");
+    }
+ 
+    // Query both collections in parallel
+    const [adminDrivers, authDrivers] = await Promise.all([
+      Driver.find({
+        location: {
+          $geoWithin: {
+            $centerSphere: [
+              [lng, lat], // longitude, latitude
+              radiusKm / 6371 // convert km to radians
+            ]
+          }
+        }
+      }).select("name phone location"),
+ 
+      DriverAuth.find({
+        location: {
+          $geoWithin: {
+            $centerSphere: [
+              [lng, lat],
+              radiusKm / 6371
+            ]
+          }
+        }
+      }).select("name phone location")
+    ]);
+ 
+    // Merge both arrays
+    return [...adminDrivers, ...authDrivers];
+  } catch (error) {
+    console.error("❌ Error fetching nearby drivers:", error.message);
+    throw error;
+  }
 };
+ 
 
 module.exports = {
   getDistanceTime,

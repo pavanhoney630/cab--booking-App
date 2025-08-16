@@ -9,40 +9,40 @@ const adminNotificationModel = require("../../models/AdminModels/adminNotificati
 const DriverCancellation = require("../../models/DriverModels/driverCancellation.model")
 const { formatDate } = require("../../utils/getBookingTypeHelper")
 const mongoose = require("mongoose")
-
+const { getDriversInTheRadius } = require("../../services/map.services")
 //✅ Get Booking Type
 const getBookingsByType = async (req, res) => {
   try {
     const { type } = req.query;
     const driverId = req.auth?.id;
     const isAdminAddedDriver = req.auth?.type === "AdminAdded";
-
+ 
     if (!type || !["Online", "Accepted"].includes(type)) {
       return res.status(400).json({
         success: false,
         message: "Please provide valid type: Online or Accepted",
       });
     }
-
+ 
     if (!driverId) {
       return res.status(400).json({
         success: false,
         message: "Driver ID is required",
       });
     }
-
+ 
     const driverCabs = await Cab.find({
       driverName: isAdminAddedDriver ? driverId : { $exists: true },
       isDeleted: false,
     });
-
+ 
     if (driverCabs.length === 0) {
       return res.status(404).json({
         success: false,
         message: "No matching vehicle types found for this driver",
       });
     }
-
+ 
     const baseQuery = {
       bookingType: "Online Booking",
       rideStatus: { $in: ["Pending", "Ongoing"] },
@@ -50,11 +50,11 @@ const getBookingsByType = async (req, res) => {
       paymentStatus: "Advance Paid",
       cabDetails: { $in: driverCabs.map(cab => cab._id) },
     };
-
+ 
     const driverObjectId = new mongoose.Types.ObjectId(driverId);
-
+ 
     let rides;
-
+ 
     if (type === "Online") {
       rides = await Ride.find({
         ...baseQuery,
@@ -81,7 +81,7 @@ const getBookingsByType = async (req, res) => {
         .sort({ createdAt: -1 })
         .lean();
     }
-
+ 
     const processedRides = rides.map(ride => ({
       rideId: ride._id,
       rideType: ride.rideType,
@@ -92,7 +92,9 @@ const getBookingsByType = async (req, res) => {
       customerPhoneNumber: ride.user?.phoneNumber || "",
       distance: ride.distance ? `${ride.distance}` : "0 KM",
       pickupLocation: { address: ride.pickupLocation },
-      dropLocation: ride.dropLocation,
+      pickupLocationCoordinates: ride.pickupCoordinates,
+      dropLocation: { address: ride.dropLocation },
+      dropLocationCoordinates: ride.dropCoordinates,
       pickupDateTime:
         ride.pickups === "Pickup Later"
           ? `${formatDate(ride.pickupLater?.pickupDate)}, ${ride.pickupLater?.pickupTime}`
@@ -103,7 +105,7 @@ const getBookingsByType = async (req, res) => {
       bookingType: "Online Booking",
       isAssigned: type === "Accepted",
     }));
-
+ 
     return res.status(200).json({
       success: true,
       message: "Bookings fetched successfully",

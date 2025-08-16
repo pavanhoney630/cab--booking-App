@@ -14,7 +14,7 @@ const mongoose = require("mongoose");
 const { formatDate } = require("../../utils/driverHelper");
 const { createRidePaymentEntry, checkDriverAchievements } = require("../../utils/driverRewards");
 const DriverCancellation = require("../../models/DriverModels/driverCancellation.model")
-const { getAddressCoordinate } = require("../../services/map.services");
+const { getAddressCoordinate, getDriversInTheRadius } = require("../../services/map.services");
 
 // Helper function to convert seconds to duration text
 function convertSecondsToDurationText(seconds) {
@@ -548,17 +548,18 @@ const getAvailableCabsWithFare = async (req, res) => {
 
 //✅ Confirm Ride Booking
 const confirmRideBooking = async (req, res) => {
+ 
   try {
     const { rideId } = req.params;
     const { vehicleType, couponCode } = req.body;
-
+ 
     if (!rideId) {
       return res.status(400).json({
         success: false,
         message: "Ride ID is required",
       });
     }
-
+ 
     const ride = await Ride.findById(rideId).populate("cabDetails");
     if (!ride) {
       return res.status(404).json({
@@ -566,7 +567,7 @@ const confirmRideBooking = async (req, res) => {
         message: "Ride not found",
       });
     }
-
+ 
     let selectedVehicleType =
       vehicleType || (ride.cabDetails && ride.cabDetails.vehicleType);
     if (!selectedVehicleType) {
@@ -575,7 +576,7 @@ const confirmRideBooking = async (req, res) => {
         message: "No vehicle type selected",
       });
     }
-
+ 
     // ✅ Extract base fare
     let baseFare = 0;
     if (
@@ -589,67 +590,67 @@ const confirmRideBooking = async (req, res) => {
       const priceString = ride.fareEstimate[selectedVehicleType][0].price; // e.g., "₹44496/-"
       baseFare = parseInt(priceString.replace(/[^\d]/g, ""));
     }
-
+ 
     if (!baseFare || baseFare <= 0) {
       return res.status(400).json({
         success: false,
         message: `No valid fare found for vehicle type: ${selectedVehicleType}`,
       });
     }
-
+ 
     // ✅ Coupon discount logic
     let discountPercent = 0;
     let discountAmount = 0;
-
+ 
     if (couponCode) {
       const couponDoc = await offerModel.findOne({
         couponCode,
         userType: "User",
         isDeleted: false,
       });
-
+ 
       if (!couponDoc) {
         return res.status(400).json({
           success: false,
           message: "Invalid coupon code",
         });
       }
-
+ 
       discountPercent = parseFloat(
         couponDoc.discountPercent || couponDoc.discountRate || 0
       );
       discountAmount = Math.round((baseFare * discountPercent) / 100);
     }
-
+ 
     const totalAmount = Math.round(baseFare - discountAmount);
-
+ 
     // ✅ Advance & pending amounts
     let advanceAmount = Math.round(totalAmount * 0.2);
     let pendingAmount = totalAmount - advanceAmount;
-
+ 
     // If advance already paid, adjust values
     if (["Advance Paid", "Paid"].includes(ride.paymentStatus)) {
       // advanceAmount = 0;
       pendingAmount = totalAmount;
     }
-
+ 
     // ✅ Assign cabDetails if not already set
     if (!ride.cabDetails && vehicleType) {
       const cab = await Cab.findOne({
         vehicleType,
         isDeleted: false,
       });
-
+ 
       if (!cab) {
         return res.status(404).json({
           success: false,
           message: `No cab found for vehicle type: ${vehicleType}`,
         });
       }
-
+ 
       ride.cabDetails = cab._id;
     }
-
+ 
     // ✅ Update ride without adding extra response data
     ride.rideStatus = "Pending";
     ride.paymentStatus = ride.paymentStatus || "Unpaid";
@@ -664,9 +665,16 @@ const confirmRideBooking = async (req, res) => {
       advanceAmount,
       pendingAmount,
     };
-
+ 
     await ride.save();
-
+ 
+ 
+    // ✅ Get nearby drivers within 5 km of pickup point
+    const pickupLat = ride.pickupCoordinates.lat;
+    const pickupLng = ride.pickupCoordinates.lng;
+    const nearbyDrivers = await getDriversInTheRadius(pickupLat, pickupLng, 5); // 5 km radius
+    const driverCount = nearbyDrivers.length;
+    
     return res.status(200).json({
       success: true,
       message: "Ride confirmed and updated successfully",
@@ -678,6 +686,8 @@ const confirmRideBooking = async (req, res) => {
         totalAmount,
         advanceAmount,
         pendingAmount,
+        nearbyDriverCount: driverCount,
+nearbyDrivers
       },
     });
   } catch (error) {
@@ -688,7 +698,7 @@ const confirmRideBooking = async (req, res) => {
       error: error.message,
     });
   }
-};
+};  
 
 
 

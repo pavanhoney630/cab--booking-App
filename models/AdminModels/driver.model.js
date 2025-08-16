@@ -54,10 +54,22 @@ const DriverSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+        default: 'Point'
+      },
+      coordinates: {
+        type: [Number], // [longitude, latitude]
+      }
+    },
   },
   {
     timestamps: true,
   }
 );
+
+DriverSchema.index({ location: "2dsphere" });
 
 module.exports = mongoose.model("Driver", DriverSchema);
