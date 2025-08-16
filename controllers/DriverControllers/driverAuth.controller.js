@@ -84,6 +84,7 @@ const signupDriver = async (req, res) => {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 }
+
 //✅ login
 const loginDriver = async (req, res) => {
   try {

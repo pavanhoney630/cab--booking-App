@@ -246,6 +246,11 @@ const getCompletedRideDetails = async (req, res) => {
       cabImage,
     };
 
+    // ✅ Add transactionId only for online payments
+    if (ride.paymentMethod && ride.paymentMethod.toLowerCase() !== "cash") {
+      rideDetails.transactionId = ride.transactionId || "";
+    }
+
     return res.status(200).json({
       success: true,
       message: "Completed ride details fetched successfully",
