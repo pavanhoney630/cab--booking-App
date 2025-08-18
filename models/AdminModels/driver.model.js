@@ -6,6 +6,13 @@ const GuarantorSchema = new mongoose.Schema({
   licenseNo: { type: String, required: true },
 });
 
+const RatingSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  rating: { type: Number, required: true, min: 1, max: 5 },
+  review: { type: String },
+}, {trimeStamps:true});   
+
+
 const DriverSchema = new mongoose.Schema(
   {
     driverName: { type: String, required: true },
@@ -61,9 +68,12 @@ const DriverSchema = new mongoose.Schema(
         default: 'Point'
       },
       coordinates: {
-        type: [Number], // [longitude, latitude]
+        type: [Number],
+        default: [0, 0], // [longitude, latitude]
       }
     },
+    ratings: [RatingSchema],
+    averageRating: { type: Number, default: 2.5 },
   },
   {
     timestamps: true,
@@ -71,5 +81,15 @@ const DriverSchema = new mongoose.Schema(
 );
 
 DriverSchema.index({ location: "2dsphere" });
+
+DriverSchema.methods.calculateAverageRating = function () {
+  if (this.ratings.length === 0) {
+    this.averageRating = 0;
+  } else {
+    const total = this.ratings.reduce((sum, r) => sum + r.rating, 0);
+    this.averageRating = total / this.ratings.length;
+  }
+  return this.averageRating;
+};
 
 module.exports = mongoose.model("Driver", DriverSchema);

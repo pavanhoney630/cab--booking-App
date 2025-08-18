@@ -405,6 +405,7 @@ const rentalOutStationRideBooking = async (req, res) => {
     }
 
     const uniqueRideBookingId = await generateRideUniqueBookingId();
+    const pickupCoords = await getAddressCoordinate(pickupLocation);
     const newRide = new Ride({
       rideBookingId: uniqueRideBookingId,
       rideType,
@@ -414,6 +415,10 @@ const rentalOutStationRideBooking = async (req, res) => {
       user: req.user._id,
       forOthers: userFor === "For Others" ? forOthers : undefined,
       pickupLocation,
+      pickupCoordinates: {
+          lat: pickupCoords.lat || pickupCoords.latitude,
+          lng: pickupCoords.lng || pickupCoords.longitude,
+        }, 
       selectedPackage,
       distance: `${calculatedDistance} km`,
       duration: calculatedDuration,
@@ -435,7 +440,10 @@ const rentalOutStationRideBooking = async (req, res) => {
         userFor,
         forOthers,
         user: req.user._id,
-        pickupLocation,
+        pickupCoordinates: {
+          lat: pickupCoords.lat || pickupCoords.latitude,
+          lng: pickupCoords.lng || pickupCoords.longitude,
+        },
         bookingType: newRide.bookingType,
         selectedPackage,
         distance: `${calculatedDistance} km`,

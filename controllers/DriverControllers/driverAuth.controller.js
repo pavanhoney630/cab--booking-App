@@ -93,8 +93,8 @@ const loginDriver = async (req, res) => {
     if (!mobileNo)
       return res.status(400).json({ message: "Phone number is required" });
  
-    if (lat == null || lng == null)
-      return res.status(400).json({ message: "Latitude and longitude are required" });
+    // if (lat == null || lng == null)
+    //   return res.status(400).json({ message: "Latitude and longitude are required" });
  
     const isValidPhone = /^[6-9]\d{9}$/.test(mobileNo);
     if (!isValidPhone) {
@@ -108,11 +108,11 @@ const loginDriver = async (req, res) => {
  
     // ✅ Admin Driver => login directly without OTP
     if (adminDriver) {
-      // Update location
-      adminDriver.location = {
-        type: "Point",
-        coordinates: [lng, lat] // [longitude, latitude]
-      };
+      // Update.location
+      // adminDriver.location = {
+      //   type: "Point",
+      //   coordinates: [lng, lat] // [longitude, latitude]
+      // };
       await adminDriver.save();
  
       const payload = {
@@ -141,10 +141,10 @@ const loginDriver = async (req, res) => {
     }
  
     // Update location for self-registered driver
-    selfRegisteredDriver.location = {
-      type: "Point",
-      coordinates: [lng, lat]
-    };
+    // selfRegisteredDriver.location = {
+    //   type: "Point",
+    //   coordinates: [lng, lat]
+    // };
     await selfRegisteredDriver.save();
  
     const otp = Math.floor(100000 + Math.random() * 900000).toString();

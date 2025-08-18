@@ -3,81 +3,113 @@ const Cab = require("../../models/AdminModels/cab.model");
 const { getFare } = require("../../services/map.services");
 const FavoritePlace = require("../../models/UserModels/favouritePlace.model");
 const Booking = require("../../models/AdminModels/bookings.model");
+const DriverAuth = require("../../models/DriverModels/driverAuth.model");
+const Driver = require("../../models/AdminModels/driver.model");
 
 //✅ Add ratings
 const addRatings = async (req, res) => {
   try {
     const { rideId } = req.params;
     const { rating, review } = req.body;
+    const userId = req.user?._id; // assuming middleware sets req.user
  
-    const hasRating = rating !== undefined && rating !== null;
-    const hasReview = typeof review === "string" && review.trim() !== "";
- 
-    if (!rideId || (!hasRating && !hasReview)) {
+    if (!rideId || (!rating && !review)) {
       return res.status(400).json({
         success: false,
         message: "Please provide at least a rating or review",
       });
     }
  
-    // Try Ride model first
-    let ride = await Ride.findById(rideId).select("ratings review");
-    let modelType = "Ride";
+    // Step 1: Try Ride
+   // Step 1: Try Ride
+let ride = await Ride.findById(rideId).select("assignedDriver ratings review");
  
-    // If not found, try Booking model
+let modelType = "Ride";
+let driverType = null;
+ 
+if (!ride) {
+  // Step 2: Try Booking
+  ride = await Booking.findById(rideId)
+    .populate("driverId", "_id")
+    .lean();
+  modelType = "Booking";
+  driverType = "Driver";
+} else {
+  // Determine whether assignedDriver belongs to DriverAuth or Driver
+  const driverAuth = await DriverAuth.findById(ride.assignedDriver).select("_id");
+  if (driverAuth) {
+    driverType = "DriverAuth";
+  } else {
+    const driver = await Driver.findById(ride.assignedDriver).select("_id");
+    if (driver) driverType = "Driver";
+  }
+}
     if (!ride) {
-      ride = await Booking.findById(rideId).select("ratings review");
-      modelType = "Booking";
+      return res.status(404).json({ success: false, message: "Ride/Booking not found" });
     }
  
-    if (!ride) {
-      return res.status(404).json({
-        success: false,
-        message: "Ride/Booking not found",
-      });
-    }
- 
-    if (
-      ride.ratings !== 0 &&
-      ride.ratings !== undefined &&
-      ride.review &&
-      ride.review.trim() !== ""
-    ) {
+    // Step 3: Prevent duplicate
+    if (ride.ratings || ride.review) {
       return res.status(400).json({
         success: false,
         message: `${modelType} already rated and reviewed`,
       });
     }
  
-    if (hasRating && (ride.ratings === 0 || ride.ratings === undefined)) {
-      ride.ratings = rating;
+    // Step 4: Update ride/booking rating
+    if (modelType === "Ride") {
+      await Ride.findByIdAndUpdate(rideId, {
+        ratings: rating,
+        review: review?.trim(),
+      });
+    } else {
+      await Booking.findByIdAndUpdate(rideId, {
+        ratings: rating,
+        review: review?.trim(),
+      });
     }
  
-    if (hasReview && (!ride.review || ride.review.trim() === "")) {
-      ride.review = review.trim();
-    }
+    // Step 5: Update driver’s ratings
+   let driverId = null;
  
-    await ride.save();
+if (modelType === "Ride" && ride.assignedDriver) {
+  driverId = ride.assignedDriver; // ObjectId directly
+} else if (modelType === "Booking" && ride.driverId) {
+  driverId = ride.driverId; // ObjectId directly
+}
+ 
+    if (driverId && rating) {
+      let DriverModel =
+        driverType === "DriverAuth"
+          ? require("../../models/DriverModels/driverAuth.model")
+          : require("../../models/AdminModels/driver.model");
+ 
+      const driver = await DriverModel.findById(driverId);
+      if (driver) {
+        driver.ratings.push({
+          userId,
+          rating,
+          review: review?.trim(),
+        });
+        driver.calculateAverageRating();
+        await driver.save();
+      }
+    }
  
     return res.status(200).json({
       success: true,
       message: "Rating/review submitted successfully",
-      ratings: {
-        rating: ride.ratings,
-        review: ride.review,
-      },
+      ratings: { rating, review },
       modelType,
     });
-  } catch (error) {
-    console.error("Error in addRatings:", error);
+  } catch (err) {
+    console.error("Error in addRatings:", err);
     return res.status(500).json({
       success: false,
       message: "Failed to add rating/review",
     });
   }
 };
- 
-
 //✅ Get Upcoming Ride Details
 const getUpcomingRideById = async (req, res) => {
   try {
@@ -172,7 +204,7 @@ const getCompletedRideDetails = async (req, res) => {
       rideStatus: "Completed",
       paymentStatus: "Paid"
     })
-      .select("pickupLocation dropLocation pickupLater paymentMethod fareEstimate rideStatus ratings createdAt cabDetails")
+      .select("pickupLocation dropLocation pickupLater paymentMethod fareEstimate rideStatus ratings createdAt cabDetails transactionId")
       .populate("cabDetails", "vehicleType image");
 
     if (!ride) {
