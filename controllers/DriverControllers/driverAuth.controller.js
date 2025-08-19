@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const DriverAuthModel = require("../../models/DriverModels/driverAuth.model");
 const DriverModel = require("../../models/AdminModels/driver.model");
 const VehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
+const { extractTextFromImage, extractAadharNumber } = require("../../utils/ocrUtils");
 
 //✅ Signup
 const signupDriver = async (req, res) => {
