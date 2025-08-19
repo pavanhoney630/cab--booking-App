@@ -32,23 +32,20 @@ const DriverAuthSchema = new mongoose.Schema(
     vehicleType: {
       type: String,
     },
-    registrationNo: {
-      type: String,
-    },
-    registrationImage: {
-      type: String,
-    },
-    drivingLicenseNo: {
-      type: String,
-    },
+   registrationNo: { type: String },
+    registrationImage: { type: String },
+ 
+ 
+    // ✅ Driving License
+    drivingLicenseNo: { type: String },
     licenceCardImage: { type: String },
-
-    aadharNumber: {
-      type: String,
-    },
-    aadharCardImage: {
-      type: String,
-    },
+   
+ 
+    // ✅ Aadhar
+    aadharNumber: { type: String },
+    aadharCardImage: { type: String },
+    extractedAadharNumber: { type: String }, // OCR extracted
+ 
     image: {
       type: String,
       default:

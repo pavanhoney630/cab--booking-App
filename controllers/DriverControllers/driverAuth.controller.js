@@ -6,29 +6,33 @@ const VehicleTypeModel = require("../../models/AdminModels/vehicleType.model");
 //✅ Signup
 const signupDriver = async (req, res) => {
   try {
-    const { fullName, mobileNo, email } = req.body;
-
-    // Validate required fields
+    const { fullName, mobileNo, email, gender, DOB, vehicleType, upiId, registrationNo, drivingLicenseNo } = req.body;
+ 
+    console.log("Signup Request Body:", req.body);
+ 
+    // --- Validate required fields ---
     const missingFields = [];
     if (!fullName) missingFields.push("Full Name");
     if (!mobileNo) missingFields.push("Mobile Number");
     if (!email) missingFields.push("Email");
-
+    if (!gender) missingFields.push("Gender");
+    if (!DOB) missingFields.push("Date of Birth");
+    if (!vehicleType) missingFields.push("Vehicle Type");
+    if (!upiId) missingFields.push("UPI ID");
+ 
     if (missingFields.length > 0) {
       return res.status(400).json({
         success: false,
         message: `Missing required field(s): ${missingFields.join(", ")}`,
       });
     }
-
-    const isValidPhone = /^[6-9]\d{9}$/.test(mobileNo);
-    if (!isValidPhone) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid mobile number format." });
+ 
+    // --- Phone validation ---
+    if (!/^[6-9]\d{9}$/.test(String(mobileNo))) {
+      return res.status(400).json({ success: false, message: "Invalid mobile number format." });
     }
-
-    // First check if driver exists in admin model
+ 
+    // --- Check admin registration ---
     const adminDriver = await DriverModel.findOne({ mobileNo });
     if (adminDriver) {
       return res.status(400).json({
@@ -36,54 +40,116 @@ const signupDriver = async (req, res) => {
         message: "You are already registered by admin. Please login directly.",
       });
     }
-
-    // Then check if already self-registered
-    const existingUser = await DriverAuthModel.findOne({
-      mobileNo,
-      isVerified: true,
-    });
+ 
+    // --- Check self-registered ---
+    const existingUser = await DriverAuthModel.findOne({ mobileNo, isVerified: true });
     if (existingUser) {
       return res.status(400).json({
         success: false,
         message: "Driver already exists with this mobile number",
       });
     }
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
-
-    const notVerifiedUser = await DriverAuthModel.findOne({
-      mobileNo,
-      isVerified: false,
-    });
-
-    if (notVerifiedUser) {
-      await DriverAuthModel.findOneAndUpdate(
-        { mobileNo },
-        { otp, otpExpiresAt, fullName, email }
-      );
-    } else {
-      const newUser = new DriverAuthModel({
-        fullName,
-        mobileNo,
-        email,
-        otp,
-        otpExpiresAt,
-      });
-      await newUser.save();
+ 
+    // --- Validate UPI ID format ---
+    if (upiId && !/^[\w.-]+@[\w]{3,}$/.test(upiId)) {
+      return res.status(400).json({ success: false, message: "Invalid UPI ID format. Example: name@upi or abc@oksbi" });
     }
-
-    return res.status(201).json({
-      success: true,
-      message: "OTP sent successfully.",
-      isForRegistration: true,
-      data: { otp, mobileNo },
-    });
-  } catch (error) {
-    console.error("Register Error:", error);
-    res.status(500).json({ success: false, message: "Internal server error" });
+ 
+    // --- Validate DOB ---
+    let dobDate;
+    if (DOB) {
+      const [day, month, year] = DOB.split('-').map(Number);
+      dobDate = new Date(year, month - 1, day);
+ 
+      if (isNaN(dobDate.getTime())) {
+        return res.status(400).json({ success: false, message: "DOB must be in DD-MM-YYYY format" });
+      }
+ 
+      const age = new Date().getFullYear() - dobDate.getFullYear();
+      if (age < 18) {
+        return res.status(400).json({ success: false, message: "Driver must be at least 18 years old" });
+      }
+    }
+ 
+    // --- Validate Vehicle Type ---
+    const validVehicleType = await VehicleTypeModel.findOne({ vehicleType });
+    if (!validVehicleType) {
+      const allTypes = await VehicleTypeModel.find().select("vehicleType").lean();
+      const allowedVehicleTypes = allTypes.map(t => t.vehicleType);
+      return res.status(400).json({
+        success: false,
+        message: `Invalid vehicleType. Allowed types: ${allowedVehicleTypes.join(', ')}`,
+      });
+    }
+ 
+    // --- Validate Registration Number ---
+    if (registrationNo && !/^[A-Z]{2}\d{2}[A-Z]{2}\d{4}$/.test(registrationNo)) {
+      return res.status(400).json({ success: false, message: "Invalid registration number format. Example: MH12AB1234" });
+    }
+ 
+    // --- Validate Driving License Number ---
+    if (drivingLicenseNo && !/^[A-Z]{2}\d{2}\s\d{11,13}$/.test(drivingLicenseNo)) {
+      return res.status(400).json({ success: false, message: "Invalid driving license number. Example: MH12 12345678901" });
+    }
+ 
+    // --- File Uploads ---
+    const fileFields = ['vehicleImage', 'aadharCardImage', 'licenceCardImage', 'registrationImage'];
+    const uploadedFiles = {};
+    let hasFiles = false;
+    for (const field of fileFields) {
+      if (req.files?.[field]?.[0]) {
+        uploadedFiles[field] = req.files[field][0].path;
+        hasFiles = true;
+      }
+    }
+ 
+    if (!hasFiles) {
+      return res.status(400).json({ success: false, message: "No files uploaded. Please upload at least one file." });
+    }
+ 
+    // --- Extract Aadhaar Number from Aadhaar Card Image ---
+    let extractedAadharNumber = null;
+ 
+if (uploadedFiles.aadharCardImage) {
+  const aadharPath = uploadedFiles.aadharCardImage; // could be local path or Cloudinary URL
+  const text = await extractTextFromImage(aadharPath);
+  const number = extractAadharNumber(text);
+ 
+  if (!number) {
+    return res.status(400).json({ success: false, message: "Unable to extract Aadhaar number from image" });
   }
+ 
+  extractedAadharNumber = number;
 }
+ 
+    // --- Create Driver ---
+    const newDriver = await DriverAuthModel.create({
+      fullName,
+      mobileNo,
+      email,
+      gender,
+      DOB: dobDate,
+      vehicleType,
+      upiId,
+      registrationNo,
+      drivingLicenseNo,
+      aadharNumber: extractedAadharNumber,
+      ...uploadedFiles,
+      isVerified: false
+    });
+ 
+    return res.status(200).json({
+      success: true,
+      message: "Driver profile created successfully",
+      data: newDriver,
+    });
+ 
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ success: false, message: "Server Error", error: error.message });
+  }
+};
+ 
 
 //✅ login
 const loginDriver = async (req, res) => {
@@ -323,83 +389,109 @@ const resendDriverOtp = async (req, res) => {
 const updateDriverProfile = async (req, res) => {
   try {
     const driverId = req.driver.id;
-
+ 
     const allowedUpdates = [
       'fullName', 'mobileNo', 'email', 'gender', 'DOB',
       'vehicleType', 'registrationNo', 'drivingLicenseNo',
       'aadharNumber', 'upiId'
     ];
-
+ 
     const updates = Object.fromEntries(
       Object.entries(req.body).filter(([key]) => allowedUpdates.includes(key))
     );
-
+ 
     // ✅ Direct field validations
     if (updates.DOB) {
-      const [day, month, year] = updates.DOB.split('-');
-      const dob = new Date(`${year}-${month}-${day}`);
-      const age = new Date().getFullYear() - dob.getFullYear();
-      if (isNaN(dob.getTime()) || age < 18) {
-        return res.status(400).json({
-          success: false,
-          message: "DOB must be in DD-MM-YYYY format and user must be at least 18 years old"
-        });
-      }
-      updates.DOB = dob;
-    }
-
-    // ✅ Field Validation of Vehicle Type
+  const [day, month, year] = updates.DOB.split('-').map(Number);
+  const dobDate = new Date(year, month - 1, day);
+ 
+  if (isNaN(dobDate.getTime())) {
+    return res.status(400).json({ success: false, message: "DOB must be in DD-MM-YYYY format" });
+  }
+ 
+  const today = new Date();
+  let age = today.getFullYear() - dobDate.getFullYear();
+  const m = today.getMonth() - dobDate.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) {
+    age--;
+  }
+ 
+  if (age < 18) {
+    return res.status(400).json({ success: false, message: "Driver must be at least 18 years old" });
+  }
+ 
+  updates.DOB = dobDate;
+}
+ 
+    
+ 
+    // ✅ Vehicle Type validation
     if (updates.vehicleType) {
       const validVehicleType = await VehicleTypeModel.findOne({ vehicleType: updates.vehicleType });
       if (!validVehicleType) {
         const allTypes = await VehicleTypeModel.find().select("_id vehicleType").lean();
-        const allowedVehicleTypes = allTypes.map((type) => type.vehicleType)
+        const allowedVehicleTypes = allTypes.map((type) => type.vehicleType);
         return res.status(400).json({
           success: false,
           message: `Invalid vehicleType. Allowed types: ${allowedVehicleTypes.join(', ')}`
         });
       }
-
     }
-    // ✅ Field Validation of Registration Number
+ 
+    // ✅ Registration Number validation
     if (updates.registrationNo && !/^[A-Z]{2}\d{2}[A-Z]{2}\d{4}$/.test(updates.registrationNo)) {
       return res.status(400).json({ success: false, message: "Invalid registration number format. Example: MH12AB1234" });
     }
-
-    // ✅ Field Validation of Driving License Number
+ 
+    // ✅ Driving License Number validation
     if (updates.drivingLicenseNo && !/^[A-Z]{2}\d{2}\s\d{11,13}$/.test(updates.drivingLicenseNo)) {
       return res.status(400).json({
         success: false,
         message: "Invalid driving license number. Example: MH12 12345678901"
       });
     }
-    //✅ Field Validation of Aadhar Number
+ 
+    // ✅ Aadhaar Number validation (only if not extracting from image)
     if (updates.aadharNumber && !/^\d{12}$/.test(updates.aadharNumber)) {
       return res.status(400).json({ success: false, message: "Invalid Aadhar number. Must be a 12-digit number." });
     }
-
-    //✅ Field Validation of UPI ID
+ 
+    // ✅ UPI ID validation
     if (updates.upiId && !/^[\w.-]+@[\w]{3,}$/.test(updates.upiId)) {
       return res.status(400).json({ success: false, message: "Invalid UPI ID format. Example: name@upi or abc@oksbi" });
     }
-
-    //✅ File Uploads
+ 
+    // ✅ File Uploads and Aadhaar OCR
     if (req.files) {
       const fileFields = ['vehicleImage', 'aadharCardImage', 'licenceCardImage', 'registrationImage'];
-      fileFields.forEach(field => {
+      for (const field of fileFields) {
         if (req.files[field]?.[0]?.path) {
           updates[field] = req.files[field][0].path;
+ 
+          // Extract Aadhaar number if it's the Aadhaar image
+          if (field === 'aadharCardImage') {
+            try {
+              const text = await extractTextFromImage(updates[field]);
+              const number = extractAadharNumber(text);
+              if (!number) {
+                return res.status(400).json({ success: false, message: "Unable to extract Aadhaar number from image" });
+              }
+              updates.aadharNumber = number;
+            } catch (err) {
+              return res.status(400).json({ success: false, message: "Failed to extract Aadhaar number", error: err.message });
+            }
+          }
         }
-      });
+      }
     }
-
+ 
     if (!Object.keys(updates).length) {
       return res.status(400).json({
         success: false,
         message: "No valid fields provided for update"
       });
     }
-
+ 
     const updatedDriver = await DriverAuthModel.findByIdAndUpdate(
       driverId,
       { $set: updates },
@@ -409,23 +501,26 @@ const updateDriverProfile = async (req, res) => {
         lean: true,
       }
     ).select('-otp -otpExpiresAt');
-
+ 
     if (!updatedDriver) {
       return res.status(404).json({
         success: false,
         message: "Driver not found"
       });
     }
-
+ 
+    // Format DOB to DD-MM-YYYY
     if (updatedDriver.DOB) {
       const d = new Date(updatedDriver.DOB);
       updatedDriver.DOB = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
     }
+ 
     return res.status(200).json({
       success: true,
       message: "Driver profile updated successfully",
       data: updatedDriver
     });
+ 
   } catch (error) {
     console.error("Update Driver Profile Error:", error);
     return res.status(500).json({

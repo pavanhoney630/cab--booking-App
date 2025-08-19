@@ -18,7 +18,16 @@ const { driverAuthToken } = require("../../middlewares/driver.middleware");
 
 
 //✅ Driver Auth Routes
-router.post("/signup", signupDriver);
+router.post(
+  "/signup",
+  upload.fields([
+    { name: "vehicleImage", maxCount: 1 },
+    { name: "aadharCardImage", maxCount: 1 },
+    { name: "licenceCardImage", maxCount: 1 },
+    { name: "registrationImage", maxCount: 1 },
+  ]),
+  signupDriver
+);
 router.post("/login", loginDriver);
 router.post("/verify-otp", verifyOtpDriver);
 router.get("/getDriverProfile", driverAuthToken, getDriverProfile);
